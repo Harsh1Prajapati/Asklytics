@@ -12,7 +12,7 @@ import {
   aggregate, buildModel, groupRows, isAverageOnly, periodLabel, round, sortByPeriod,
 } from "../utils/table-model";
 import type { TableModel } from "../utils/table-model";
-import { sampleData } from "../utils/upload-file";
+import { sampleData } from "../utils/samples";
 
 const selectClass =
   "rounded-lg border border-input bg-input-background px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-ring";

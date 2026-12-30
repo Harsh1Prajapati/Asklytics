@@ -47,13 +47,19 @@ let waking: Promise<void> | null = null
 /** Fired on `window` with `detail: true` while the server is starting, then `false`. */
 export const SERVER_STARTING_EVENT = 'asklytics:server-starting'
 
-/** Waits until the server answers. Pages call it early so it is ready when it is needed. */
-export function wakeServer(): Promise<void> {
+let waitedFor = false
+
+/**
+ * Waits until the server answers. Pages call it early, quietly, so it is ready when it is needed.
+ * Visitors see a notice only when something they asked for is waiting.
+ */
+export function wakeServer(quiet = false): Promise<void> {
   if (Date.now() < awakeUntil) return Promise.resolve()
+  if (!quiet) waitedFor = true
   waking ??= (async () => {
     const announce = (starting: boolean) =>
       window.dispatchEvent(new CustomEvent(SERVER_STARTING_EVENT, { detail: starting }))
-    const slow = window.setTimeout(() => announce(true), 3_000)
+    const slow = window.setInterval(() => waitedFor && announce(true), 3_000)
     const deadline = Date.now() + WAKE_LIMIT_MS
     try {
       while (Date.now() < deadline) {
@@ -70,7 +76,8 @@ export function wakeServer(): Promise<void> {
       }
       throw new ApiConnectionError('The server is not responding right now. Please try again in a few minutes.')
     } finally {
-      window.clearTimeout(slow)
+      window.clearInterval(slow)
+      waitedFor = false
       announce(false)
       waking = null
     }

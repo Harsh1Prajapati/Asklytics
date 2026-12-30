@@ -1,6 +1,6 @@
 import {
   Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart,
-  ResponsiveContainer, Tooltip, XAxis, YAxis,
+  ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis,
 } from "recharts";
 import type { Visualization } from "../types/data";
 import { formatCompact, formatNumber, humanize } from "../utils/format";
@@ -73,6 +73,17 @@ export function EnhancedChart({
         {tooltip}
       </PieChart>
     );
+  } else if (viz_type === "scatter") {
+    const line = { stroke: "var(--muted-foreground)", fontSize: 12, tickLine: false };
+    body = (
+      <ScatterChart margin={{ top: 8, right: 16, bottom: 16 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+        <XAxis type="number" dataKey="x" name={visualization.x_axis_label ?? "x"} {...line} tickFormatter={(v: number) => formatCompact(v, "number")} label={{ value: visualization.x_axis_label ?? "", position: "insideBottom", offset: -10, fontSize: 12, fill: "var(--muted-foreground)" }} />
+        <YAxis type="number" dataKey="y" name={visualization.y_axis_label ?? "y"} width={72} axisLine={false} {...line} tickFormatter={(v: number) => formatCompact(v, kind, money)} />
+        <Tooltip contentStyle={tooltipStyle} formatter={(value: number, name: string) => [formatNumber(value, name === visualization.y_axis_label ? kind : "number", money), name]} />
+        <Scatter data={data} fill={colors[0]} fillOpacity={0.45} />
+      </ScatterChart>
+    );
   } else if (viz_type.includes("line") || viz_type.includes("area")) {
     body = (
       <LineChart data={data} margin={{ top: 8, right: 16 }}>
@@ -86,6 +97,7 @@ export function EnhancedChart({
             name={seriesName(key)}
             stroke={colors[index % colors.length]}
             strokeWidth={2.5}
+            strokeDasharray={key === "Forecast" ? "6 5" : undefined}
             dot={data.length <= 24 ? { r: 4, fill: colors[index % colors.length] } : false}
             activeDot={{ r: 6 }}
           />
@@ -104,7 +116,8 @@ export function EnhancedChart({
             dataKey={key}
             name={seriesName(key)}
             fill={colors[index % colors.length]}
-            radius={[6, 6, 0, 0]}
+            stackId={viz_type.startsWith("stacked") ? "all" : undefined}
+            radius={viz_type.startsWith("stacked") ? 0 : [6, 6, 0, 0]}
             maxBarSize={64}
           />
         ))}

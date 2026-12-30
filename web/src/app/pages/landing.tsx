@@ -116,7 +116,7 @@ export function Landing() {
           className="mb-8 inline-flex items-center gap-2 rounded-full border border-emerald-200/80 bg-[#d4f4e7] px-4 py-2 text-sm text-[#1e7a5c] dark:border-emerald-800/60 dark:bg-emerald-950/55 dark:text-emerald-300"
         >
           <span className="text-lg">📊</span>
-          <span className="font-medium">Ask questions about financial data</span>
+          <span className="font-medium">Ask your spreadsheet a question</span>
         </div>
         
         <h1
@@ -135,7 +135,7 @@ export function Landing() {
           ref={heroSubRef}
           className="mx-auto mb-10 max-w-2xl text-xl leading-relaxed text-gray-600 dark:text-slate-400"
         >
-          Upload any financial statement — CSV, Excel, or PDF — and ask questions in plain English. 
+          Upload a CSV, an Excel file or a PDF statement and ask in plain English or Hinglish. 
           Asklytics answers with a sentence, a chart, a table and the SQL.
         </p>
         

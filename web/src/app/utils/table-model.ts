@@ -73,7 +73,7 @@ export function sortByPeriod<T>(items: T[], read: (item: T) => unknown): T[] {
 }
 
 /** PDF facts arrive as year/metric/value rows; turn them into one column per metric. */
-function widen(sheet: SheetData): { rows: DataRow[]; columns: string[] } {
+export function widen(sheet: SheetData): { rows: DataRow[]; columns: string[] } {
   const find = (name: string) => sheet.columns.find((c) => c.toLowerCase() === name);
   const time = find("year") ?? find("period");
   const metric = find("metric");
@@ -94,7 +94,7 @@ function widen(sheet: SheetData): { rows: DataRow[]; columns: string[] } {
   return { rows: sortByPeriod([...byPeriod.values()], (r) => r[time]), columns };
 }
 
-function detectCurrency(sheet: SheetData): string | null {
+export function detectCurrency(sheet: SheetData): string | null {
   if (sheet.currency) return sheet.currency;
   const column = sheet.columns.find((c) => /^currency$/i.test(c.trim()));
   const code = column ? String(sheet.rows.find((r) => r[column])?.[column] ?? "").toUpperCase() : "";

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import { ArrowRight, Check, Copy, Download, FileText, Send, Sparkles, Upload, User, X } from "lucide-react";
+import { ArrowRight, Download, FileText, Send, Sparkles, Upload, User, X } from "lucide-react";
 
 import { getToken } from "@/lib/auth";
 import { CHAT_KEY, readJson, writeJson } from "@/lib/storage";
@@ -9,14 +9,15 @@ import { InsightPanel } from "../components/insight-panel";
 import { KPICard } from "../components/kpi-card";
 import { Navbar } from "../components/navbar";
 import { ResultTable } from "../components/result-table";
+import { SqlPanel } from "../components/sql-panel";
 import { useData } from "../contexts/data-context";
 import { useHistory } from "../contexts/history-context";
+import { starters as startersOf } from "../engine";
 import type { Answer, UploadedData } from "../types/data";
-import { suggestions as suggestFor } from "../utils/answer-engine";
 import { downloadCsv } from "../utils/download-csv";
 import { getAnswer } from "../utils/get-answer";
-import { buildModel } from "../utils/table-model";
-import { ACCEPTED_FILES, loadFile, sampleData } from "../utils/upload-file";
+import { SAMPLES, sampleData } from "../utils/samples";
+import { ACCEPTED_FILES, loadFile } from "../utils/upload-file";
 
 interface Message {
   id: string;
@@ -42,11 +43,7 @@ function describe(data: UploadedData): string {
     : `${data.fileName} is ready: ${sheets}${rows} rows and ${columns} columns. Ask me anything about it.`;
 }
 
-function startersFor(data: UploadedData | null): string[] {
-  if (!data) return getToken() ? ["Show revenue trend", "Which year had the highest revenue?", "Compare revenue and expenses"] : [];
-  const model = data.sheets.map(buildModel).find((m) => m.measures.length);
-  return model ? suggestFor(model) : [];
-}
+const SERVER_STARTERS = ["Show revenue trend", "Which year had the highest revenue?", "Compare revenue and expenses"];
 
 export function Chat() {
   const { data, setData } = useData();
@@ -54,11 +51,19 @@ export function Chat() {
   const [messages, setMessages] = useState<Message[]>(() => readJson<Message[]>(CHAT_KEY, []));
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState<"asking" | "uploading" | null>(null);
-  const [copied, setCopied] = useState<string | null>(null);
+  const [starters, setStarters] = useState<string[]>([]);
   const threadRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const canAsk = Boolean(data) || Boolean(getToken());
+
+  useEffect(() => {
+    let current = true;
+    void (data ? startersOf(data) : Promise.resolve(getToken() ? SERVER_STARTERS : [])).then((next) => current && setStarters(next));
+    return () => {
+      current = false;
+    };
+  }, [data]);
 
   useEffect(() => writeJson(CHAT_KEY, messages.slice(-60)), [messages]);
 
@@ -109,13 +114,6 @@ export function Chat() {
     }
   };
 
-  const copy = async (id: string, sql: string) => {
-    await navigator.clipboard.writeText(sql);
-    setCopied(id);
-    window.setTimeout(() => setCopied(null), 2000);
-  };
-
-  const starters = startersFor(data);
   const lastQuestion = [...messages].reverse().find((m) => m.role === "user")?.id;
 
   return (
@@ -143,7 +141,7 @@ export function Chat() {
                 </button>
               </p>
             ) : (
-              <p className="text-sm text-muted-foreground">Ask questions about your financial data in plain English</p>
+              <p className="text-sm text-muted-foreground">Ask in plain English or Hinglish. Spelling mistakes are fine.</p>
             )}
           </div>
           {messages.length > 0 && (
@@ -171,13 +169,19 @@ export function Chat() {
                       : "Upload a CSV, Excel or JSON file, or try the sample data. No account needed."}
                 </p>
                 {!data && (
-                  <button
-                    type="button"
-                    onClick={() => openFile(sampleData())}
-                    className="rounded-lg border border-border px-5 py-2.5 hover:bg-muted/60"
-                  >
-                    Try sample data
-                  </button>
+                  <div className="mx-auto grid max-w-xl gap-3 sm:grid-cols-2">
+                    {SAMPLES.map((sample) => (
+                      <button
+                        key={sample.key}
+                        type="button"
+                        onClick={() => openFile(sampleData(sample.key))}
+                        className="rounded-xl border border-border p-4 text-left hover:border-primary hover:bg-muted/60"
+                      >
+                        <span className="block font-medium">{sample.title}</span>
+                        <span className="text-sm text-muted-foreground">{sample.about}</span>
+                      </button>
+                    ))}
+                  </div>
                 )}
               </section>
             )}
@@ -204,11 +208,7 @@ export function Chat() {
                       {m.text}
                     </p>
                     {m.answer && (
-                      <AnswerDetails
-                        answer={m.answer}
-                        copied={copied === m.id}
-                        onCopy={() => void copy(m.id, m.answer!.sql ?? "")}
-                      />
+                      <AnswerDetails answer={m.answer} data={data} />
                     )}
                   </div>
                 </div>
@@ -293,11 +293,21 @@ function Suggestions({ items, onPick }: { items: string[]; onPick: (question: st
   );
 }
 
-function AnswerDetails({ answer, copied, onCopy }: { answer: Answer; copied: boolean; onCopy: () => void }) {
-  const { table, visualizations, kpis, insights, sql, currency, limitations } = answer;
+function AnswerDetails({ answer, data }: { answer: Answer; data: UploadedData | null }) {
+  const { table, visualizations, kpis, insights, sql, currency, limitations, reading } = answer;
   const panel = "min-w-0 overflow-hidden rounded-xl border border-border bg-card";
   return (
     <>
+      {reading && reading.length > 0 && (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <span>I read this as</span>
+          {reading.map((part) => (
+            <span key={part} className="rounded-md bg-muted px-2 py-0.5 text-foreground">
+              {part}
+            </span>
+          ))}
+        </p>
+      )}
       {limitations?.map((text) => (
         <p key={text} className="text-sm text-muted-foreground">
           {text}
@@ -332,20 +342,7 @@ function AnswerDetails({ answer, copied, onCopy }: { answer: Answer; copied: boo
           <ResultTable rows={table} currency={currency} />
         </div>
       )}
-      {sql && (
-        <details className={panel}>
-          <summary className="cursor-pointer px-4 py-3 text-sm font-medium">SQL query</summary>
-          <div className="border-t border-border p-4">
-            <pre className="mb-3 whitespace-pre-wrap break-words text-sm text-muted-foreground">
-              <code>{sql}</code>
-            </pre>
-            <button type="button" onClick={onCopy} className="flex items-center gap-2 text-sm text-primary">
-              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-              {copied ? "Copied" : "Copy"}
-            </button>
-          </div>
-        </details>
-      )}
+      {sql && <SqlPanel sql={sql} data={data} currency={currency} />}
     </>
   );
 }

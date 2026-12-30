@@ -9,19 +9,7 @@ export interface ParseResult {
 
 type Cell = unknown;
 
-const FINANCIAL_KEYWORDS = [
-  "revenue", "sales", "profit", "loss", "expense", "cost", "income", "price",
-  "amount", "total", "balance", "payment", "invoice", "transaction", "account",
-  "debit", "credit", "asset", "liabilit", "equity", "tax", "interest", "margin",
-  "budget", "forecast", "variance", "ytd", "quarter", "fiscal", "turnover", "spend", "spent",
-  "salary", "wage", "fee", "value", "earning", "ebitda", "cogs", "debt", "inventory", "qty", "quantity",
-];
-
-const NOT_FINANCIAL =
-  "No financial data was found. The first row should have column names such as Year, Revenue or Expenses.";
-
-const isFinancialData = (columns: string[]) =>
-  columns.some((column) => FINANCIAL_KEYWORDS.some((keyword) => column.toLowerCase().includes(keyword)));
+const NO_TABLE = "No table with numbers was found. The first row should have column names, such as Date, Region or Sales.";
 
 const textOf = (cell: Cell) => (cell === null || cell === undefined ? "" : String(cell).trim());
 
@@ -61,7 +49,7 @@ function findCurrency(columns: string[], rows: Array<Record<string, unknown>>): 
 }
 
 function toSheet(name: string, columns: string[], rows: Array<Record<string, unknown>>): SheetData | null {
-  if (!rows.length || !isFinancialData(columns)) return null;
+  if (!rows.length) return null;
   return { name, columns, rows: processRows(rows), currency: findCurrency(columns, rows) };
 }
 
@@ -100,7 +88,7 @@ async function readSheets(file: File): Promise<Array<SheetData | null>> {
 export async function parseFile(file: File): Promise<ParseResult> {
   try {
     const sheets = (await readSheets(file)).filter((sheet) => sheet !== null);
-    return sheets.length ? { success: true, sheets } : { success: false, error: NOT_FINANCIAL, sheets: [] };
+    return sheets.length ? { success: true, sheets } : { success: false, error: NO_TABLE, sheets: [] };
   } catch (error) {
     const reason = error instanceof SyntaxError ? "The JSON file is not valid." : (error as Error).message;
     return { success: false, error: reason || "The file could not be read.", sheets: [] };

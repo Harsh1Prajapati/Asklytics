@@ -28,7 +28,11 @@ describe("parseFile", () => {
     expect(result.sheets[0]).toMatchObject({ name: "P&L", columns: ["Year", "Revenue"], rows: [{ Year: 2023, Revenue: 100 }, { Year: 2024, Revenue: 150 }] });
   });
 
-  it("explains a file without financial columns", async () => {
-    expect((await csv("Name,Age\nRavi,30\n")).error).toContain("No financial data");
+  it("reads tables that are not about money", async () => {
+    expect((await csv("Name,Age\nRavi,30\n")).sheets[0].rows).toEqual([{ Name: "Ravi", Age: 30 }]);
+  });
+
+  it("explains a file without a table", async () => {
+    expect((await csv("just some text\nand more\n")).error).toContain("No table");
   });
 });

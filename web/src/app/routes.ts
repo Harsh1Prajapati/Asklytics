@@ -2,14 +2,6 @@ import { createBrowserRouter } from "react-router";
 import { createElement } from "react";
 import { RootLayout } from "./components/root-layout";
 import { Landing } from "./pages/landing";
-import { Register } from "./pages/register";
-import { Login } from "./pages/login";
-import { Welcome } from "./pages/welcome";
-import { Dashboard } from "./pages/dashboard";
-import { Chat } from "./pages/chat";
-import { History } from "./pages/history";
-import { Analytics } from "./pages/analytics";
-import { Settings } from "./pages/settings";
 import { RouteError } from "./pages/route-error";
 
 const basename =
@@ -20,16 +12,17 @@ export const router = createBrowserRouter(
     {
       Component: RootLayout,
       errorElement: createElement(RouteError),
+      HydrateFallback: () => null,
       children: [
         { path: "/", Component: Landing },
-        { path: "/register", Component: Register },
-        { path: "/login", Component: Login },
-        { path: "/welcome", Component: Welcome },
-        { path: "/dashboard", Component: Dashboard },
-        { path: "/chat", Component: Chat },
-        { path: "/history", Component: History },
-        { path: "/analytics", Component: Analytics },
-        { path: "/settings", Component: Settings },
+        { path: "/register", lazy: async () => ({ Component: (await import("./pages/register")).Register }) },
+        { path: "/login", lazy: async () => ({ Component: (await import("./pages/login")).Login }) },
+        { path: "/welcome", lazy: async () => ({ Component: (await import("./pages/welcome")).Welcome }) },
+        { path: "/dashboard", lazy: async () => ({ Component: (await import("./pages/dashboard")).Dashboard }) },
+        { path: "/chat", lazy: async () => ({ Component: (await import("./pages/chat")).Chat }) },
+        { path: "/history", lazy: async () => ({ Component: (await import("./pages/history")).History }) },
+        { path: "/analytics", lazy: async () => ({ Component: (await import("./pages/analytics")).Analytics }) },
+        { path: "/settings", lazy: async () => ({ Component: (await import("./pages/settings")).Settings }) },
         { path: "*", Component: RouteError },
       ],
     },

@@ -31,6 +31,10 @@ export interface Answer {
   currency?: string | null;
   limitations?: string[];
   suggestions?: string[];
+  /** How the question was read, as short labels. */
+  reading?: string[];
+  /** The main figure, unrounded. */
+  value?: number;
 }
 
 /** Enhanced backend response types */

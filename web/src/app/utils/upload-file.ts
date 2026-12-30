@@ -33,28 +33,3 @@ export async function loadFile(file: File): Promise<UploadedData> {
     ],
   };
 }
-
-/** A made-up company, so anyone can try the app without a file or an account. */
-export function sampleData(): UploadedData {
-  const columns = ["Year", "Revenue", "Cost of Goods Sold", "Expenses", "Net Profit", "Total Assets", "Equity", "Total Debt"];
-  const values = [
-    [2020, 1820000, 1010000, 1530000, 214000, 2100000, 1150000, 520000],
-    [2021, 2140000, 1165000, 1760000, 281000, 2380000, 1330000, 540000],
-    [2022, 2090000, 1190000, 1795000, 218000, 2450000, 1410000, 610000],
-    [2023, 2560000, 1370000, 2085000, 352000, 2790000, 1640000, 580000],
-    [2024, 3010000, 1590000, 2410000, 446000, 3220000, 1950000, 560000],
-    [2025, 3480000, 1805000, 2742000, 551000, 3710000, 2340000, 530000],
-  ];
-  return {
-    fileName: "sample-company.csv",
-    uploadDate: new Date(),
-    sheets: [
-      {
-        name: "Sample company",
-        columns,
-        currency: "INR",
-        rows: values.map((row) => Object.fromEntries(columns.map((c, i) => [c, row[i]]))),
-      },
-    ],
-  };
-}

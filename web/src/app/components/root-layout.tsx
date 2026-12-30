@@ -11,7 +11,7 @@ export function RootLayout() {
     const update = (event: Event) => setStarting((event as CustomEvent<boolean>).detail);
     window.addEventListener(SERVER_STARTING_EVENT, update);
     // Start the server while the visitor is still reading the first page.
-    wakeServer().catch(() => undefined);
+    wakeServer(true).catch(() => undefined);
     return () => window.removeEventListener(SERVER_STARTING_EVENT, update);
   }, []);
 

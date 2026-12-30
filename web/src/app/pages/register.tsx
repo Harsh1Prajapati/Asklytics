@@ -116,7 +116,7 @@ export function Register() {
             Create your account
           </h1>
           <p className="mb-8 text-center text-gray-600 dark:text-slate-400">
-            Start analyzing your financial data in minutes.
+            Save your PDF statements and ask about them any time.
           </p>
 
           {error && (

@@ -1,44 +1,69 @@
 # Asklytics
 
-Ask questions about financial data in plain English. Upload a spreadsheet, a PDF or a picture of a statement,
-and get the answer in one sentence, with a chart, a table and the SQL behind it.
+[![CI](https://github.com/Harsh1Prajapati/Asklytics/actions/workflows/ci.yml/badge.svg)](https://github.com/Harsh1Prajapati/Asklytics/actions/workflows/ci.yml)
 
-**Live app:** [asklytics-hp.netlify.app](https://asklytics-hp.netlify.app) (choose "Try it without an account")
+Ask your spreadsheet a question in plain English or Hinglish. Asklytics turns it into SQL, runs it on a real SQLite
+database inside your browser, and answers in one sentence with a chart, a table and the query.
 
-The API runs on a free server that sleeps when nobody uses it. The first login or PDF upload can take about a
-minute, and accounts and uploads may be cleared when the server restarts.
+**Live app:** [asklytics-hp.netlify.app](https://asklytics-hp.netlify.app). Open the chat and pick a sample file; no account needed.
 
-## What it does
+## What you can ask
 
-- **Answers questions** such as "What was the net profit in 2024?", "Compare revenue and expenses" or
-  "Which product had the highest sales?"
-- **Works out 18 financial ratios**, including margins, ROE, ROCE, current ratio and debt to equity. If a figure
-  is missing, it says which one.
-- **Reads files:** CSV, Excel and JSON in the browser; PDF, PNG and JPG on the server, with OCR for scans.
-- **Shows charts** for trends, categories and comparisons, and exports results as CSV.
-- **Estimates next year** with a straight-line trend.
-- **Keeps data apart:** each account sees only its own uploads, and spreadsheets never leave the browser.
+| Kind | Example |
+|---|---|
+| Totals and filters | "profit from furniture in Delhi in Q2 2025" |
+| Rankings | "top 3 products by profit", "best category each quarter" |
+| Reasons | "why did sales fall in August 2025?" |
+| Change | "Q3 2025 vs Q3 2024 sales", "is online growing faster than store" |
+| Patterns | "is there a relationship between discount and profit", "show unusual orders" |
+| Estimates | "forecast sales for the next 6 months" |
+| Company accounts | "debt to equity in 2021", and 17 other ratios |
+| Spelling and Hinglish | "sles in mumbay", "sabse zyada bikri kis region mein hui" |
+| Follow-ups | "sales in 2025", then "only online", then "by region" |
+
+Every answer shows how the question was read, what was assumed, and the SQL. The SQL can be edited and run again.
+
+## How good are the answers?
+
+`npm run eval` asks 138 questions whose correct answers are worked out separately, straight from the rows.
+
+| Version | Same 113 questions |
+|---|---|
+| Earlier keyword engine | 55 right (49%) |
+| Current engine | 113 right (100%) |
+
+The current engine also gets the 25 questions added later right. These questions were used while building it, so a
+new wording can still fail. When a question cannot be linked to the file, the app says so and does not guess.
+CI fails if the score drops below 95%.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    U[User] --> WEB[React app]
-    WEB -->|CSV, Excel, JSON| ENG[Answer engine in the browser]
-    WEB -->|PDF, image| READ[Statement reader and OCR]
-    READ --> DB[(Database)]
-    WEB -->|Question + JWT| ASK[Question to SQL]
-    ASK --> GUARD[SQL checks] --> DB
+    F[CSV, Excel, JSON] --> P[Profile: dates, amounts, categories, spellings]
+    P --> DB[(SQLite in the browser)]
+    Q[Question] --> U[Understand: columns, values, dates, intent]
+    P --> U
+    U --> PLAN[Plan] --> SQL --> DB
+    DB --> A[Answer, chart, table, SQL]
+    X[PDF, image] -->|API with OCR| P
 ```
 
-Questions are turned into SQL by fixed rules, so the same question always gives the same query. Only read-only
-queries on the financial table are allowed. If an OpenAI key is set, it helps with wording the rules do not know.
+- **Profile** finds the date column, amounts, categories and balances, and joins spellings such as "engineering " and "ENGINEERING".
+- **Understand** links words to columns and values with synonyms, stemming and typing-mistake distance. No language model is
+  used, so the same question always gives the same query, and it costs nothing to run.
+- **Analyst** writes the SQL and does the statistics. "Why" questions compare every category between two periods and
+  report the one that moved most. Forecasts try several methods and keep the one with the smallest error on recent months.
+- CSV, Excel and JSON files never leave the browser. Only PDFs and images go to the API, for text recognition.
+
+The code is in [`web/src/app/engine`](web/src/app/engine), and the test questions are in [`web/src/eval`](web/src/eval).
 
 ## Built with
 
 | Part | Tools |
 |---|---|
 | Website | React, TypeScript, Vite, Tailwind CSS, Recharts |
+| Answer engine | TypeScript, SQLite (sql.js, WebAssembly) |
 | API | Python, FastAPI, SQLAlchemy, Pydantic |
 | Reading files | pdfplumber, RapidOCR, Papa Parse, SheetJS |
 | Machine learning | PyTorch (revenue forecast endpoint) |
@@ -91,7 +116,7 @@ On macOS and Linux, `scripts/setup.sh` and `scripts/run_dev.sh` do all of this.
 
 ```bash
 python -m pytest backend/tests
-cd web && npm run typecheck && npm run lint && npm run test
+cd web && npm run typecheck && npm run lint && npm run test && npm run eval
 ```
 
 ## Folders
@@ -107,6 +132,9 @@ cd web && npm run typecheck && npm run lint && npm run test
 
 - PDF and image reading looks for yearly figures in a table. Unusual layouts can be missed, so check the figures.
 - The forecast is a simple estimate, not financial advice.
+- Files are kept in memory, so very large files (hundreds of thousands of rows) can be slow.
+- The API runs on a free server that sleeps when nobody uses it. The first login or PDF upload can take about a minute,
+  and accounts and uploads may be cleared when the server restarts.
 
 ## Team
 

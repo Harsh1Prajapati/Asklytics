@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Upload, FileText, Database, Sparkles, ArrowRight, CheckCircle2 } from "lucide-react";
 import { useData } from "../contexts/data-context";
-import { ACCEPTED_FILES, loadFile, sampleData } from "../utils/upload-file";
+import { sampleData } from "../utils/samples";
+import { ACCEPTED_FILES, loadFile } from "../utils/upload-file";
 import { useMotionPageEffects } from "../hooks/use-motion-page-effects";
 import { getToken } from "@/lib/auth";
 
@@ -127,7 +128,7 @@ export function Welcome() {
             Welcome to <span className="bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">Asklytics</span>
           </h1>
           <p ref={welcomeSubRef} className="text-xl text-muted-foreground max-w-2xl mx-auto">
-            Upload a financial file, then ask about it in plain English.
+            Upload a file, then ask about it in plain English.
           </p>
         </div>
 

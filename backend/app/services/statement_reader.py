@@ -295,8 +295,14 @@ def _read(pages: list[tuple[int, list[Word]]], method: str) -> Statement:
 def _ocr():
     # Loaded on first use to keep the server light.
     from rapidocr_onnxruntime import RapidOCR
+    from rapidocr_onnxruntime.ch_ppocr_det.utils import DetPreProcess
 
-    return RapidOCR()
+    engine = RapidOCR(use_cls=False, rec_batch_num=1, intra_op_num_threads=1, inter_op_num_threads=1, max_side_len=2200)
+    # Look for text on a smaller copy of the page: the full size needs more memory than a free
+    # server has. The words themselves are still read at full size.
+    detector = engine.text_det
+    detector.get_preprocess = lambda _: DetPreProcess(1200, "max", detector.mean, detector.std)
+    return engine
 
 
 def _image_words(image) -> list[Word]:

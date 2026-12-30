@@ -63,6 +63,8 @@ def train_and_forecast(
             "PyTorch is not installed. Install with: pip install torch"
         ) from exc
 
+    # Yearly statements are short, so shrink the window rather than refuse 4 or 5 years.
+    window = max(2, min(window, len(period_value_pairs) - 2))
     if len(period_value_pairs) < window + 1:
         raise ValueError(
             f"Need at least {window + 1} revenue periods for window={window}; "

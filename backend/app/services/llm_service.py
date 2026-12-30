@@ -16,7 +16,8 @@ avoid hallucinated tables/columns and keep behavior stable in production.
 import re
 
 from app.core.config import get_settings
-from app.services.query_planner import QueryPlanner
+from app.services.metric_queries import SHOW_ALL, VALID_FACTS, build_metric_sql, find_operation, wrap_formula_sql
+from app.services.query_planner import QueryPlan, QueryPlanner
 from app.services.financial_formulas_sql import (
     SQL_ALL_FINANCIAL_FORMULAS,
     SQL_ASSET_TURNOVER,
@@ -28,7 +29,6 @@ from app.services.financial_formulas_sql import (
     SQL_GROSS_PROFIT,
     SQL_INTEREST_COVERAGE,
     SQL_INVENTORY_DAYS,
-    SQL_NET_MARGIN_AVG,
     SQL_NET_PROFIT_MARGIN,
     SQL_OPERATING_MARGIN,
     SQL_PAYABLE_DAYS,
@@ -38,22 +38,16 @@ from app.services.financial_formulas_sql import (
     SQL_ROA,
     SQL_ROCE,
     SQL_ROE,
-    SQL_ROE_AVG,
-    SQL_TOTAL_NET_INCOME,
-    SQL_TOTAL_REVENUE,
-    SQL_YOY_GROWTH,
     apply_period_filter_to_formula_sql,
     period_year_filter_sql,
 )
-
-_LEVEL = "level IN ('consolidated', 'standalone', 'line') "
 
 
 def _maybe_filter_formula_period(q: str, sql: str) -> str:
     pred = period_year_filter_sql(q.lower())
     if pred:
-        return apply_period_filter_to_formula_sql(sql, pred)
-    return sql
+        sql = apply_period_filter_to_formula_sql(sql, pred)
+    return wrap_formula_sql(sql, q)
 
 
 def _template_formula_questions(q: str) -> str | None:
@@ -80,13 +74,6 @@ def _template_formula_questions(q: str) -> str | None:
         r"\b(financial|accounting|ratio|statement|balance|sheet|p&l|pnl|metric|kpi|company|fiscal|fy|earnings)\b",
         q,
     )
-    asks_avg = "average" in q or "mean" in q or bool(re.search(r"\bavg\b", q))
-    asks_sumish = (
-        any(w in q for w in ("sum", "total", "combined", "aggregate"))
-        or "add up" in q
-        or "total of" in q
-    )
-
     if "gross profit" in q and "margin" not in q:
         return _maybe_filter_formula_period(q, SQL_GROSS_PROFIT)
     if (
@@ -112,36 +99,7 @@ def _template_formula_questions(q: str) -> str | None:
             and re.search(r"\b(margin|profit|net|ratio|pct|percent)\b", q)
         )
     ):
-        if asks_avg:
-            return SQL_NET_MARGIN_AVG
         return _maybe_filter_formula_period(q, SQL_NET_PROFIT_MARGIN)
-
-    if (
-        asks_sumish
-        and ("revenue" in q or "sales" in q or "turnover" in q)
-        and "yoy" not in q
-        and not ("growth" in q and any(x in q for x in ("revenue", "income", "profit", "sales")))
-        and not re.search(r"total\s+assets|total\s+debt", q)
-    ):
-        return SQL_TOTAL_REVENUE
-    if (
-        asks_sumish
-        and ("net income" in q or "net profit" in q or re.search(r"\bp\.?a\.?t\.?\b", q))
-        and "revenue" not in q
-        and "sales" not in q
-        and "turnover" not in q
-    ):
-        return SQL_TOTAL_NET_INCOME
-
-    if (
-        "yoy" in q
-        or re.search(r"\by\s*o\s*y\b", q)
-        or "year over year" in q
-        or "year-over-year" in q
-        or "year on year" in q
-        or ("growth" in q and any(x in q for x in ("revenue", "income", "profit", "sales")))
-    ):
-        return _maybe_filter_formula_period(q, SQL_YOY_GROWTH)
 
     if (
         re.search(r"\broe\b", q)
@@ -150,8 +108,6 @@ def _template_formula_questions(q: str) -> str | None:
         or "return on shareholder's equity" in q
         or "return on shareholders' equity" in q
     ):
-        if asks_avg:
-            return SQL_ROE_AVG
         return _maybe_filter_formula_period(q, SQL_ROE)
     if re.search(r"\broa\b", q) or re.search(r"return on assets?", q):
         return _maybe_filter_formula_period(q, SQL_ROA)
@@ -244,155 +200,68 @@ def _template_formula_questions(q: str) -> str | None:
         or re.search(r"price earnings ratio", q)
     ):
         return _maybe_filter_formula_period(q, SQL_PE_RATIO)
+    if "margin" in q or "profitability" in q:
+        return _maybe_filter_formula_period(q, SQL_NET_PROFIT_MARGIN)
 
     return None
 
 
 def template_sql_financial_facts(question: str, schema_context: str) -> str | None:
     """
-    Deterministic SQL for common P&L questions over financial_facts.
-    No LLM — avoids invented tables (e.g. uploaded_data) and wrong aggregations.
+    Deterministic SQL for questions over financial_facts: ratios first, then plain metrics.
+    No LLM, so there are no invented tables and no made-up numbers.
     """
     if "financial_facts(" not in schema_context.lower():
         return None
 
     q = question.lower()
-    asks_revenue = "revenue" in q or "sales" in q
-    asks_expense = (
-        "expense" in q
-        or "expenses" in q
-        or "exoense" in q
-        or "exoenses" in q
-        or "spend" in q
-        or "spending" in q
-        or "expen" in q
-        or "cogs" in q
-    )
-    asks_highest = any(
-        kw in q for kw in ["highest", "max", "maximum", "top", "peak", "most"]
-    )
-    asks_lowest = any(
-        kw in q for kw in ["lowest", "min", "minimum", "least", "bottom"]
-    )
-
     formula_sql = _template_formula_questions(q)
     if formula_sql is not None:
         return formula_sql
 
-    if asks_revenue and asks_highest and ("year" in q or "period" in q):
-        return (
-            "SELECT period, MAX(value) AS revenue "
-            "FROM financial_facts "
-            "WHERE metric = 'revenue' "
-            f"AND {_LEVEL}"
-            "AND is_valid = 1 "
-            "GROUP BY period "
-            "ORDER BY revenue DESC LIMIT 1"
-        )
-    if asks_revenue and asks_lowest and ("year" in q or "period" in q):
-        return (
-            "SELECT period, MAX(value) AS revenue "
-            "FROM financial_facts "
-            "WHERE metric = 'revenue' "
-            f"AND {_LEVEL}"
-            "AND is_valid = 1 "
-            "GROUP BY period "
-            "ORDER BY revenue ASC LIMIT 1"
-        )
-    if "trend" in q and asks_revenue:
-        return (
-            "SELECT period, value AS revenue "
-            "FROM financial_facts "
-            "WHERE metric = 'revenue' "
-            f"AND {_LEVEL}"
-            "AND is_valid = 1 "
-            "ORDER BY period"
-        )
-    if "compare" in q and asks_revenue and asks_expense:
-        return (
-            "SELECT period, "
-            "MAX(CASE WHEN metric = 'revenue' THEN value END) AS revenue, "
-            "MAX(CASE WHEN metric IN ('expenses', 'cogs') THEN value END) AS expenses "
-            "FROM financial_facts "
-            f"WHERE {_LEVEL}"
-            "AND is_valid = 1 "
-            "GROUP BY period "
-            "ORDER BY period"
-        )
-    if "trend" in q and asks_expense and not asks_revenue:
-        return (
-            "SELECT period, value AS expenses "
-            "FROM financial_facts "
-            "WHERE metric IN ('expenses', 'cogs') "
-            f"AND {_LEVEL}"
-            "AND is_valid = 1 "
-            "ORDER BY period"
-        )
-    if asks_expense:
-        return (
-            "SELECT period, value AS expenses "
-            "FROM financial_facts "
-            "WHERE metric IN ('expenses', 'cogs') "
-            f"AND {_LEVEL}"
-            "AND is_valid = 1 "
-            "ORDER BY period"
-        )
-    # Must run before the generic "profit" branch: "profit" is a substring of "profit margin".
-    if "margin" in q:
-        # Net profit margin only (gross/operating/ebitda handled above).
-        return (
-            "SELECT period, "
-            "ROUND(100.0 * MAX(CASE WHEN metric IN ('net_income', 'operating_income', 'ebitda') THEN value END) "
-            "/ NULLIF(MAX(CASE WHEN metric = 'revenue' THEN value END), 0), 2) AS profit_margin_pct "
-            "FROM financial_facts "
-            f"WHERE {_LEVEL}"
-            "AND is_valid = 1 "
-            "GROUP BY period "
-            "HAVING MAX(CASE WHEN metric = 'revenue' THEN value END) IS NOT NULL "
-            "AND MAX(CASE WHEN metric = 'revenue' THEN value END) > 0 "
-            "ORDER BY period"
-        )
-    if "net income" in q or "profit" in q:
-        return (
-            "SELECT period, value AS net_income "
-            "FROM financial_facts "
-            "WHERE metric IN ('net_income', 'operating_income', 'ebitda') "
-            f"AND {_LEVEL}"
-            "AND is_valid = 1 "
-            "ORDER BY period"
-        )
-    return None
+    metric_query = build_metric_sql(q, period_year_filter_sql(q))
+    return metric_query.sql if metric_query else None
+
+
+class UnclearQuestion(ValueError):
+    """The question does not name a metric this app can look up."""
 
 
 class LLMService:
-    """Hybrid query service: AI understands language; deterministic SQL computes results."""
+    """Hybrid query service: AI (optional) reads the wording, deterministic SQL gets the numbers."""
 
     def __init__(self) -> None:
         self.settings = get_settings()
         self.query_planner = QueryPlanner()
 
-    def question_to_sql(self, question: str, schema_context: str) -> str:
-        # Fast path: keep existing deterministic routing for questions we already understand.
+    def question_to_sql(self, question: str, schema_context: str) -> tuple[str, QueryPlan]:
+        # Questions the templates already understand never need the AI model.
+        plan = self.query_planner.plan_locally(question)
         templated = template_sql_financial_facts(question, schema_context)
         if templated:
-            return templated
+            return templated, plan
 
-        # Smart path: AI only normalizes the language; it never writes SQL or calculates numbers.
         plan = self.query_planner.plan(question)
         if plan.needs_clarification:
-            raise ValueError(plan.clarification_question or "Please clarify which financial metric you mean.")
+            raise UnclearQuestion(plan.clarification_question or "Which financial metric do you mean?")
 
         templated = template_sql_financial_facts(plan.normalized_question, schema_context)
         if templated:
-            return templated
+            return templated, plan
 
-        if "financial_facts(" in schema_context.lower():
+        if SHOW_ALL.search(question.lower()):
             return (
                 "SELECT period, metric, value, currency, company "
-                "FROM financial_facts "
-                f"WHERE {_LEVEL}"
-                "AND is_valid = 1 "
-                "ORDER BY period DESC "
-                "LIMIT 100"
+                f"FROM financial_facts WHERE {VALID_FACTS} "
+                "ORDER BY period, metric LIMIT 100",
+                plan,
             )
-        return "SELECT period, metric, value FROM financial_facts WHERE is_valid = 1 ORDER BY period"
+        raise UnclearQuestion(
+            "I could not match that to a financial metric. Try asking about revenue, expenses, "
+            "net profit, margins, growth or ratios such as ROE and current ratio."
+        )
+
+    @staticmethod
+    def operation(question: str, plan: QueryPlan) -> str:
+        found = find_operation(question)
+        return found if found != "value" else find_operation(plan.normalized_question)

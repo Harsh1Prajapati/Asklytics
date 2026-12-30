@@ -2,11 +2,9 @@ import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Upload, FileText, Database, Sparkles, ArrowRight, CheckCircle2 } from "lucide-react";
 import { useData } from "../contexts/data-context";
-import { parseFile } from "../utils/file-parser";
+import { ACCEPTED_FILES, loadFile, sampleData } from "../utils/upload-file";
 import { useMotionPageEffects } from "../hooks/use-motion-page-effects";
-import { ingestPdf, HttpApiError } from "@/lib/api";
-import { getToken, setToken } from "@/lib/auth";
-import { ingestRowsToUploadedData } from "../utils/ingest-to-uploaded-data";
+import { getToken } from "@/lib/auth";
 
 export function Welcome() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -78,77 +76,23 @@ export function Welcome() {
     setUploadedFile(file);
     setError(null);
     setIsProcessing(true);
-
-    const lower = file.name.toLowerCase();
-    const isPdf = lower.endsWith(".pdf");
-
-    // PDFs must be processed by the backend because the frontend parser
-    // intentionally does not extract PDF financial tables.
-    if (isPdf) {
-      const token = getToken();
-
-      if (!token) {
-        setError("Please log in again before uploading a PDF.");
-        setIsProcessing(false);
-        return;
-      }
-
-      try {
-        const company =
-          localStorage.getItem("asklytics_company")?.trim() || "WebUpload";
-
-        const ing = await ingestPdf(company, file, token);
-
-        const uploaded = ingestRowsToUploadedData(file.name, ing.rows, {
-          detectedCurrency: ing.detected_currency,
-        });
-
-        setData(uploaded);
-        setIsProcessing(false);
-        return;
-      } catch (err) {
-        if (err instanceof HttpApiError && err.status === 401) {
-          setToken(null);
-          setError("Your session expired. Please log in again and upload the PDF.");
-        } else {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Failed to process the PDF."
-          );
-        }
-
-        setIsProcessing(false);
-        return;
-      }
-    }
-
-    // CSV / Excel / JSON continue to use the existing local parser.
     try {
-      const result = await parseFile(file);
-
-      if (result.success) {
-        setData({
-          fileName: file.name,
-          sheets: result.sheets,
-          uploadDate: new Date(),
-        });
-      } else {
-        setError(result.error || "Failed to process the file.");
-      }
+      setData(await loadFile(file));
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to process the file."
-      );
+      setUploadedFile(null);
+      setError(err instanceof Error ? err.message : "The file could not be read.");
     } finally {
       setIsProcessing(false);
     }
   };
 
+  const openSample = () => {
+    setData(sampleData());
+    navigate("/chat");
+  };
+
   const handleContinue = () => {
-    navigate("/dashboard");
+    navigate(uploadedFile ? "/chat" : "/dashboard");
   };
 
   return (
@@ -173,7 +117,7 @@ export function Welcome() {
             className="inline-flex items-center gap-2 bg-primary/10 text-primary px-4 py-2 rounded-full mb-6"
           >
             <CheckCircle2 className="w-5 h-5" />
-            <span className="font-medium">Account Created Successfully</span>
+            <span className="font-medium">{getToken() ? "You are logged in" : "No account needed for CSV, Excel and JSON"}</span>
           </div>
           <h1
             ref={welcomeTitleRef}
@@ -183,7 +127,7 @@ export function Welcome() {
             Welcome to <span className="bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">Asklytics</span>
           </h1>
           <p ref={welcomeSubRef} className="text-xl text-muted-foreground max-w-2xl mx-auto">
-            Your AI-powered business intelligence assistant that transforms natural language into actionable insights.
+            Upload a financial file, then ask about it in plain English.
           </p>
         </div>
 
@@ -198,7 +142,7 @@ export function Welcome() {
             </div>
             <h3 className="font-semibold mb-2">1. Upload Your Data</h3>
             <p className="text-muted-foreground text-sm">
-              Upload CSV, Excel, or other data files to get started with analysis.
+              CSV, Excel, JSON, PDF, or a picture of a statement.
             </p>
           </div>
 
@@ -224,7 +168,7 @@ export function Welcome() {
             </div>
             <h3 className="font-semibold mb-2">3. Get Insights</h3>
             <p className="text-muted-foreground text-sm">
-              Receive instant SQL queries, data tables, and beautiful visualizations.
+              See the answer in one sentence, with a table, a chart and the SQL.
             </p>
           </div>
         </div>
@@ -235,9 +179,9 @@ export function Welcome() {
           className="bg-card border border-border rounded-2xl p-8 shadow-lg"
         >
           <div className="text-center mb-6">
-            <h2 className="text-2xl font-bold mb-2">Upload Your First Dataset</h2>
+            <h2 className="text-2xl font-bold mb-2">Upload your file</h2>
             <p className="text-muted-foreground">
-              Drag and drop your file or click to browse. We support CSV, Excel, JSON, and more.
+              Drag and drop your file or click to browse. 
             </p>
           </div>
 
@@ -259,7 +203,7 @@ export function Welcome() {
               id="file-upload"
               className="hidden"
               onChange={handleChange}
-              accept=".csv,.xlsx,.xls,.json,.txt,.pdf"
+              accept={ACCEPTED_FILES}
             />
             
             {uploadedFile ? (
@@ -274,7 +218,10 @@ export function Welcome() {
                   </p>
                 </div>
                 <button
-                  onClick={() => setUploadedFile(null)}
+                  onClick={() => {
+                    setUploadedFile(null);
+                    setData(null);
+                  }}
                   className="text-destructive hover:underline text-sm"
                 >
                   Remove file
@@ -291,7 +238,7 @@ export function Welcome() {
                       Drop your file here or click to browse
                     </p>
                     <p className="text-muted-foreground text-sm">
-                      Supports CSV, Excel, JSON, and PDF (Max 50MB)
+                      CSV, Excel, JSON, PDF, PNG or JPG. PDFs and images up to 20 MB.
                     </p>
                   </div>
                 </div>
@@ -316,7 +263,13 @@ export function Welcome() {
             </div>
           )}
 
-          <p className="text-center text-muted-foreground text-sm mt-6">
+          <div className="mt-4 text-center">
+            <button type="button" onClick={openSample} className="text-primary underline-offset-4 hover:underline">
+              No file? Try the sample data
+            </button>
+          </div>
+
+          <p className="text-center text-muted-foreground text-sm mt-4">
             You can always upload files later from the dashboard or chat interface.
           </p>
         </div>
@@ -329,10 +282,10 @@ export function Welcome() {
           >
             <h3 className="font-semibold mb-2 flex items-center gap-2">
               <Database className="w-5 h-5 text-primary" />
-              Secure & Private
+              Where your data goes
             </h3>
             <p className="text-muted-foreground text-sm">
-              Your data is encrypted and stored securely. We never share your information with third parties.
+              CSV, Excel and JSON files never leave your browser. PDFs and images are read on the server and only your account can see the figures.
             </p>
           </div>
 
@@ -342,10 +295,10 @@ export function Welcome() {
           >
             <h3 className="font-semibold mb-2 flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-secondary" />
-              AI-Powered Analysis
+              Answers you can check
             </h3>
             <p className="text-muted-foreground text-sm">
-              Our advanced AI understands complex queries and generates optimized SQL automatically.
+              Every answer comes with the SQL and the rows behind it.
             </p>
           </div>
         </div>

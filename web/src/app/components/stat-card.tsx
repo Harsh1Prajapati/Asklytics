@@ -6,9 +6,6 @@ interface StatCardProps {
   value: string | number;
   icon: LucideIcon;
   trend?: string;
-  trendUp?: boolean;
-  /** Use inside `AnimatedCard` to avoid double borders / backgrounds. */
-  embedded?: boolean;
 }
 
 export function StatCard({
@@ -16,24 +13,20 @@ export function StatCard({
   value,
   icon: Icon,
   trend,
-  trendUp,
-  embedded,
 }: StatCardProps) {
   return (
     <div
       className={cn(
         "rounded-xl p-6 transition-shadow",
-        embedded
-          ? "bg-transparent border-0 shadow-none"
-          : "bg-card border border-border shadow-sm hover:shadow-md",
+        "h-full bg-card border border-border shadow-sm hover:shadow-md",
       )}
     >
       <div className="flex items-start justify-between">
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <p className="text-muted-foreground text-sm mb-1">{title}</p>
-          <h3 className="text-3xl font-semibold mb-2">{value}</h3>
+          <h3 className="mb-2 break-words text-2xl font-semibold">{value}</h3>
           {trend && (
-            <p className={`text-sm ${trendUp ? "text-secondary" : "text-destructive"}`}>
+            <p className="text-sm text-muted-foreground">
               {trend}
             </p>
           )}

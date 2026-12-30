@@ -1,56 +1,43 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
+
+import { HISTORY_KEY, readJson, writeJson } from "@/lib/storage";
+import type { Answer } from "../types/data";
 
 export interface HistoryItem {
   id: string;
-  timestamp: Date;
+  /** ISO time. */
+  timestamp: string;
   question: string;
-  sql: string;
-  result: {
-    table: Array<Record<string, any>>;
-    chartData: Array<Record<string, any>>;
-    message: string;
-  };
+  fileName: string | null;
+  answer: Answer;
 }
 
 interface HistoryContextType {
+  /** Newest first. */
   history: HistoryItem[];
   addToHistory: (item: Omit<HistoryItem, "id" | "timestamp">) => void;
   clearHistory: () => void;
-  getRecentQueries: (limit?: number) => HistoryItem[];
 }
 
+const LIMIT = 100;
 const HistoryContext = createContext<HistoryContextType | undefined>(undefined);
 
 export function HistoryProvider({ children }: { children: ReactNode }) {
-  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [history, setHistory] = useState<HistoryItem[]>(() => readJson<HistoryItem[]>(HISTORY_KEY, []));
 
-  const addToHistory = (item: Omit<HistoryItem, "id" | "timestamp">) => {
-    const newItem: HistoryItem = {
-      ...item,
-      id: Date.now().toString(),
-      timestamp: new Date(),
-    };
-    setHistory((prev) => [newItem, ...prev]);
-  };
+  useEffect(() => writeJson(HISTORY_KEY, history), [history]);
 
-  const clearHistory = () => {
-    setHistory([]);
-  };
+  const addToHistory = useCallback((item: Omit<HistoryItem, "id" | "timestamp">) => {
+    setHistory((prev) =>
+      [{ ...item, id: crypto.randomUUID(), timestamp: new Date().toISOString() }, ...prev].slice(0, LIMIT),
+    );
+  }, []);
 
-  const getRecentQueries = (limit: number = 10) => {
-    return history.slice(0, limit);
-  };
+  const clearHistory = useCallback(() => setHistory([]), []);
 
   return (
-    <HistoryContext.Provider
-      value={{
-        history,
-        addToHistory,
-        clearHistory,
-        getRecentQueries,
-      }}
-    >
+    <HistoryContext.Provider value={{ history, addToHistory, clearHistory }}>
       {children}
     </HistoryContext.Provider>
   );

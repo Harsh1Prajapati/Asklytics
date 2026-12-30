@@ -1,301 +1,123 @@
 import {
-  BarChart,
-  Bar,
-  LineChart,
-  Line,
-  PieChart,
-  Pie,
-  Cell,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
+  Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart,
+  ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import type { Visualization } from "../types/data";
+import { formatCompact, formatNumber, humanize } from "../utils/format";
+import type { ValueKind } from "../utils/format";
 
-interface EnhancedChartProps {
+const COLORS = ["#1e7a5c", "#f59e0b", "#3b82f6", "#ef4444", "#8b5cf6", "#06b6d4"];
+const LABEL_KEYS = ["name", "period", "category"];
+
+const tooltipStyle = {
+  backgroundColor: "var(--card)",
+  color: "var(--card-foreground)",
+  border: "1px solid var(--border)",
+  borderRadius: "0.5rem",
+};
+
+export function EnhancedChart({
+  visualization,
+  currency,
+}: {
   visualization: Visualization;
   currency?: string | null;
-}
+}) {
+  const { data, title, viz_type } = visualization;
+  const colors = visualization.colors ?? COLORS;
+  const money = visualization.currency ?? currency;
+  const kind: ValueKind =
+    visualization.value_format === "percent" || visualization.value_format === "currency"
+      ? visualization.value_format
+      : "number";
+  const keys = [...new Set(data.flatMap((row) => Object.keys(row)))];
+  const labelKey = LABEL_KEYS.find((k) => keys.includes(k)) ?? keys[0];
+  const series = keys.filter((k) => k !== labelKey);
+  // Server charts call a single series "value"; the axis label holds its real name.
+  const seriesName = (key: string) =>
+    key === "value" ? (visualization.y_axis_label ?? "Value") : humanize(key);
+  if (!data.length || !series.length) return null;
 
-const DEFAULT_COLORS = [
-  "#3b82f6", // blue
-  "#ef4444", // red
-  "#10b981", // green
-  "#f59e0b", // amber
-  "#8b5cf6", // purple
-  "#ec4899", // pink
-  "#06b6d4", // cyan
-  "#f97316", // orange
-];
+  const tooltip = (
+    <Tooltip
+      contentStyle={tooltipStyle}
+      cursor={{ fill: "var(--muted)", opacity: 0.4 }}
+      formatter={(value: number, name: string) => [formatNumber(value, kind, money), name]}
+    />
+  );
+  const axes = [
+    <CartesianGrid key="grid" strokeDasharray="3 3" stroke="var(--border)" vertical={false} />,
+    <XAxis key="x" dataKey={labelKey} stroke="var(--muted-foreground)" fontSize={12} tickLine={false} minTickGap={12} />,
+    <YAxis
+      key="y"
+      stroke="var(--muted-foreground)"
+      fontSize={12}
+      width={72}
+      tickLine={false}
+      axisLine={false}
+      tickFormatter={(value: number) => formatCompact(value, kind, money)}
+    />,
+  ];
+  const legend = series.length > 1 ? <Legend /> : null;
 
-function formatValue(
-  value: number,
-  format: string,
-  currency?: string | null
-): string {
-  if (format === "percent") {
-    return `${value.toFixed(2)}%`;
-  }
-  if (format === "currency" && currency) {
-    const symbol = currency === "INR" ? "₹" : currency === "USD" ? "$" : "€";
-    if (Math.abs(value) >= 1_000_000) {
-      return `${symbol}${(value / 1_000_000).toFixed(2)}M`;
-    }
-    if (Math.abs(value) >= 1_000) {
-      return `${symbol}${(value / 1_000).toFixed(2)}K`;
-    }
-    return `${symbol}${value.toFixed(2)}`;
-  }
-  if (format === "integer") {
-    return value.toFixed(0);
-  }
-  return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
-}
-
-export function EnhancedChart({ visualization, currency }: EnhancedChartProps) {
-  const colors = visualization.colors || DEFAULT_COLORS;
-  const valueFormat = visualization.value_format || "number";
-
-  // Bar Chart
-  if (visualization.viz_type === "bar") {
-    const dataKeys = Object.keys(visualization.data[0] || {}).filter(
-      (k) => k !== "category" && k !== "name" && k !== "period"
+  let body;
+  if (viz_type === "pie") {
+    body = (
+      <PieChart>
+        <Pie data={data} dataKey={series[0]} nameKey={labelKey} innerRadius={60} outerRadius={100} paddingAngle={2}>
+          {data.map((_, index) => (
+            <Cell key={index} fill={colors[index % colors.length]} />
+          ))}
+        </Pie>
+        <Legend />
+        {tooltip}
+      </PieChart>
     );
-    const xKey = visualization.data[0]?.category
-      ? "category"
-      : visualization.data[0]?.name
-      ? "name"
-      : "period";
-
-    return (
-      <div className="w-full">
-        {visualization.title && (
-          <h4 className="mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300">
-            {visualization.title}
-          </h4>
-        )}
-        <ResponsiveContainer width="100%" height={300}>
-          <BarChart data={visualization.data}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-            <XAxis
-              dataKey={xKey}
-              stroke="#6b7280"
-              fontSize={12}
-              tick={{ fill: "#6b7280" }}
-            />
-            <YAxis
-              stroke="#6b7280"
-              fontSize={12}
-              tick={{ fill: "#6b7280" }}
-              label={
-                visualization.y_axis_label
-                  ? {
-                      value: visualization.y_axis_label,
-                      angle: -90,
-                      position: "insideLeft",
-                      style: { fill: "#6b7280" },
-                    }
-                  : undefined
-              }
-            />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: "rgba(255, 255, 255, 0.95)",
-                border: "1px solid #e5e7eb",
-                borderRadius: "0.5rem",
-              }}
-              formatter={(value: number) =>
-                formatValue(value, valueFormat, currency)
-              }
-            />
-            <Bar dataKey={dataKeys[0] || "value"} fill={colors[0]} radius={[8, 8, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
+  } else if (viz_type.includes("line") || viz_type.includes("area")) {
+    body = (
+      <LineChart data={data} margin={{ top: 8, right: 16 }}>
+        {axes}
+        {tooltip}
+        {legend}
+        {series.map((key, index) => (
+          <Line
+            key={key}
+            dataKey={key}
+            name={seriesName(key)}
+            stroke={colors[index % colors.length]}
+            strokeWidth={2.5}
+            dot={data.length <= 24 ? { r: 4, fill: colors[index % colors.length] } : false}
+            activeDot={{ r: 6 }}
+          />
+        ))}
+      </LineChart>
     );
-  }
-
-  // Multi Bar Chart
-  if (visualization.viz_type === "multi_bar") {
-    const dataKeys = Object.keys(visualization.data[0] || {}).filter(
-      (k) => k !== "category" && k !== "name" && k !== "period"
-    );
-    const xKey = visualization.data[0]?.category
-      ? "category"
-      : visualization.data[0]?.name
-      ? "name"
-      : "period";
-
-    return (
-      <div className="w-full">
-        {visualization.title && (
-          <h4 className="mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300">
-            {visualization.title}
-          </h4>
-        )}
-        <ResponsiveContainer width="100%" height={300}>
-          <BarChart data={visualization.data}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-            <XAxis dataKey={xKey} stroke="#6b7280" fontSize={12} />
-            <YAxis stroke="#6b7280" fontSize={12} />
-            <Tooltip
-              formatter={(value: number) =>
-                formatValue(value, valueFormat, currency)
-              }
-            />
-            <Legend />
-            {dataKeys.map((key, idx) => (
-              <Bar
-                key={key}
-                dataKey={key}
-                fill={colors[idx % colors.length]}
-                radius={[8, 8, 0, 0]}
-              />
-            ))}
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-    );
-  }
-
-  // Line Chart
-  if (visualization.viz_type === "line") {
-    const dataKeys = Object.keys(visualization.data[0] || {}).filter(
-      (k) => k !== "period" && k !== "name"
-    );
-    const xKey = visualization.data[0]?.period ? "period" : "name";
-
-    return (
-      <div className="w-full">
-        {visualization.title && (
-          <h4 className="mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300">
-            {visualization.title}
-          </h4>
-        )}
-        <ResponsiveContainer width="100%" height={300}>
-          <LineChart data={visualization.data}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-            <XAxis dataKey={xKey} stroke="#6b7280" fontSize={12} />
-            <YAxis stroke="#6b7280" fontSize={12} />
-            <Tooltip
-              formatter={(value: number) =>
-                formatValue(value, valueFormat, currency)
-              }
-            />
-            {!visualization.show_legend && (
-              <Legend />
-            )}
-            <Line
-              type="monotone"
-              dataKey={dataKeys[0] || "value"}
-              stroke={colors[0]}
-              strokeWidth={2}
-              dot={{ r: 4, fill: colors[0] }}
-              activeDot={{ r: 6 }}
-            />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-    );
-  }
-
-  // Multi Line Chart
-  if (visualization.viz_type === "multi_line") {
-    const dataKeys = Object.keys(visualization.data[0] || {}).filter(
-      (k) => k !== "period" && k !== "name"
-    );
-    const xKey = visualization.data[0]?.period ? "period" : "name";
-
-    return (
-      <div className="w-full">
-        {visualization.title && (
-          <h4 className="mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300">
-            {visualization.title}
-          </h4>
-        )}
-        <ResponsiveContainer width="100%" height={300}>
-          <LineChart data={visualization.data}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-            <XAxis dataKey={xKey} stroke="#6b7280" fontSize={12} />
-            <YAxis stroke="#6b7280" fontSize={12} />
-            <Tooltip
-              formatter={(value: number) =>
-                formatValue(value, valueFormat, currency)
-              }
-            />
-            <Legend />
-            {dataKeys.map((key, idx) => (
-              <Line
-                key={key}
-                type="monotone"
-                dataKey={key}
-                stroke={colors[idx % colors.length]}
-                strokeWidth={2}
-                dot={{ r: 4 }}
-                activeDot={{ r: 6 }}
-              />
-            ))}
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-    );
-  }
-
-  // Pie Chart
-  if (visualization.viz_type === "pie") {
-    const dataKey = Object.keys(visualization.data[0] || {}).find(
-      (k) => k !== "category" && k !== "name"
-    ) || "value";
-    const nameKey = visualization.data[0]?.category ? "category" : "name";
-
-    return (
-      <div className="w-full">
-        {visualization.title && (
-          <h4 className="mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300">
-            {visualization.title}
-          </h4>
-        )}
-        <ResponsiveContainer width="100%" height={300}>
-          <PieChart>
-            <Pie
-              data={visualization.data}
-              dataKey={dataKey}
-              nameKey={nameKey}
-              cx="50%"
-              cy="50%"
-              outerRadius={100}
-              label={(entry) =>
-                `${entry[nameKey]}: ${formatValue(
-                  entry[dataKey],
-                  valueFormat,
-                  currency
-                )}`
-              }
-            >
-              {visualization.data.map((_, index) => (
-                <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />
-              ))}
-            </Pie>
-            {visualization.show_legend && <Legend />}
-            <Tooltip
-              formatter={(value: number) =>
-                formatValue(value, valueFormat, currency)
-              }
-            />
-          </PieChart>
-        </ResponsiveContainer>
-      </div>
+  } else {
+    body = (
+      <BarChart data={data} margin={{ top: 8, right: 16 }}>
+        {axes}
+        {tooltip}
+        {legend}
+        {series.map((key, index) => (
+          <Bar
+            key={key}
+            dataKey={key}
+            name={seriesName(key)}
+            fill={colors[index % colors.length]}
+            radius={[6, 6, 0, 0]}
+            maxBarSize={64}
+          />
+        ))}
+      </BarChart>
     );
   }
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800">
-      <p className="text-sm text-gray-600 dark:text-gray-400">
-        Visualization type "{visualization.viz_type}" not yet implemented.
-      </p>
-    </div>
+    <figure className="w-full">
+      {title && <figcaption className="mb-3 text-sm font-semibold">{title}</figcaption>}
+      <ResponsiveContainer width="100%" height={300}>
+        {body}
+      </ResponsiveContainer>
+    </figure>
   );
 }

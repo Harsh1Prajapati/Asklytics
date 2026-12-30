@@ -83,7 +83,7 @@ export function Register() {
           Asklytics
         </Link>
         <div className="flex items-center gap-2">
-          <span className="text-sm text-gray-600 dark:text-slate-400">
+          <span className="hidden sm:inline text-sm text-gray-600 dark:text-slate-400">
             Already have an account?
           </span>
           <Link
@@ -130,17 +130,17 @@ export function Register() {
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Company Email */}
+            {/* Email */}
             <div>
               <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-slate-300">
-                Company Email
+                Email
               </label>
               <input
                 type="email"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 className="w-full rounded-lg border-0 bg-[#e8e4dc] px-4 py-3 text-gray-900 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-[#1e7a5c] dark:border dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
-                placeholder="you@company.com"
+                placeholder="you@example.com"
               />
               {errors.email && (
                 <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.email}</p>
@@ -212,23 +212,10 @@ export function Register() {
             </button>
           </form>
 
-          {/* Terms and Login Link */}
+          {/* Login link */}
           <div className="mt-6 text-center">
             <p className="mb-3 text-xs text-gray-500 dark:text-slate-500">
-              By registering you agree to our{" "}
-              <Link
-                to="#"
-                className="text-[#1e7a5c] hover:underline dark:text-emerald-400"
-              >
-                Terms
-              </Link>{" "}
-              and{" "}
-              <Link
-                to="#"
-                className="text-[#1e7a5c] hover:underline dark:text-emerald-400"
-              >
-                Privacy Policy
-              </Link>
+              This is a free demo server. It may be reset, so keep your own copy of your files.
             </p>
             <p className="text-sm text-gray-600 dark:text-slate-400">
               Already have an account?{" "}

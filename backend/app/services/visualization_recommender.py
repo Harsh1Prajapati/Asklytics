@@ -11,6 +11,7 @@ import logging
 from typing import Any
 
 from app.schemas.ask import Visualization
+from app.services.answer_service import label
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +27,7 @@ class VisualizationRecommender:
         rows: list[dict[str, Any]],
         intent: str,
         question: str,
+        currency: str | None = None,
     ) -> list[Visualization]:
         """Recommend visualizations based on data and intent."""
         if not rows or len(rows) == 0:
@@ -39,8 +41,16 @@ class VisualizationRecommender:
         )
         value_cols = self._find_numeric_columns(rows)
 
-        if not value_cols:
-            return []  # No numeric data to visualize
+        # Never draw money and percentages on the same axis.
+        if intent == "growth":
+            value_cols = [c for c in value_cols if c.endswith("_pct")] or value_cols
+        elif value_cols:
+            first_format = self._detect_value_format(value_cols[0])
+            value_cols = [c for c in value_cols if self._detect_value_format(c) == first_format]
+
+        # One row per metric and period is a listing, not a series.
+        if not value_cols or "metric" in rows[0]:
+            return []
 
         visualizations: list[Visualization] = []
 
@@ -61,6 +71,10 @@ class VisualizationRecommender:
             visualizations.extend(
                 self._create_simple_viz(rows, value_cols, intent)
             )
+
+        for viz in visualizations:
+            if viz.value_format == "currency":
+                viz.currency = currency
 
         # Limit to 3 visualizations
         return visualizations[:3]
@@ -97,7 +111,7 @@ class VisualizationRecommender:
                     Visualization(
                         viz_type="line",
                         data=data,
-                        title=f"{label} Over Time",
+                        title=f"{label} by period",
                         x_axis_label="Period",
                         y_axis_label=label,
                         value_format=value_format,
@@ -130,12 +144,12 @@ class VisualizationRecommender:
                     data.append(point)
 
             if data:
-                viz_type = "multi_line" if is_comparison else "line"
+                viz_type = "multi_bar" if is_comparison else "multi_line"
                 vizs.append(
                     Visualization(
                         viz_type=viz_type,
                         data=data,
-                        title="Trend Analysis",
+                        title=" and ".join(self._format_label(c) for c in value_cols[:4]) + " by period",
                         x_axis_label="Period",
                         y_axis_label="Value",
                         value_format=value_format,
@@ -336,14 +350,16 @@ class VisualizationRecommender:
 
     def _detect_value_format(self, column_name: str) -> str:
         """Detect value format from column name."""
-        col_lower = column_name.lower()
-        if "pct" in col_lower or "percent" in col_lower or "margin" in col_lower or "ratio" in col_lower:
+        col = column_name.lower()
+        if col.endswith("_pct"):
             return "percent"
+        if col.endswith(("_ratio", "_days")) or col in {
+            "debt_to_equity",
+            "interest_coverage",
+            "asset_turnover",
+        }:
+            return "number"
         return "currency"
 
     def _format_label(self, column_name: str) -> str:
-        """Format column name to human-readable label."""
-        label = column_name.replace("_", " ").title()
-        label = label.replace("Pct", "%")
-        label = label.replace("Yoy", "YoY")
-        return label
+        return label(column_name)

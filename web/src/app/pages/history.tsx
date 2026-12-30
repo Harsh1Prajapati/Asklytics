@@ -7,7 +7,7 @@ import { useRef, useState } from "react";
 import { useMotionPageEffects } from "../hooks/use-motion-page-effects";
 
 export function History() {
-  const { history } = useHistory();
+  const { history, clearHistory } = useHistory();
   const [selectedItem, setSelectedItem] = useState<typeof history[0] | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -34,8 +34,13 @@ export function History() {
         <div ref={titleBlockRef} className="mb-8">
           <h1 className="mb-2">Query History</h1>
           <p className="text-muted-foreground">
-            View and reopen your past queries
+            {history.length ? "Your last 100 questions, saved in this browser" : "Questions you ask are listed here"}
           </p>
+          {history.length > 0 && (
+            <button type="button" onClick={clearHistory} className="mt-3 text-sm text-destructive hover:underline">
+              Clear history
+            </button>
+          )}
         </div>
 
         {history.length === 0 ? (
@@ -73,19 +78,12 @@ export function History() {
                     </div>
 
                     <p className="text-muted-foreground text-sm mb-3">
-                      {item.result.message}
+                      {item.answer.message}
                     </p>
 
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Clock className="w-4 h-4" />
                       <span>{format(new Date(item.timestamp), "MMMM d, yyyy 'at' h:mm a")}</span>
-                    </div>
-
-                    {/* SQL Preview */}
-                    <div className="mt-4 bg-muted/30 rounded-lg p-3">
-                      <pre className="text-xs text-muted-foreground overflow-x-auto">
-                        <code>{item.sql}</code>
-                      </pre>
                     </div>
                   </div>
                 </div>

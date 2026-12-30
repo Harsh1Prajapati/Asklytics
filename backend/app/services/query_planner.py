@@ -243,6 +243,10 @@ Output exactly these JSON fields:
             confidence=0.55 if metric else 0.25,
         )
 
+    def plan_locally(self, question: str) -> QueryPlan:
+        """Understand the question with rules only, without calling the AI model."""
+        return self._normalize_without_ai(question)
+
     def plan(self, question: str) -> QueryPlan:
         fallback = self._normalize_without_ai(question)
         if not self.client:

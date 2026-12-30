@@ -1,14 +1,10 @@
-# Asklytics (web)
+# Asklytics website
 
-React + Vite frontend for **Asklytics**.
-
-Full setup (Python API, environment variables, demo account) is documented in the **[root README](../README.md)**.
-
-## Commands
+React and Vite. See the [main README](../README.md) for setup.
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-Design reference (Figma): [Asklytics design](https://www.figma.com/design/09MXaXlAFpJyp908CWhO4i/Asklytics).
+The first design was made in [Figma](https://www.figma.com/design/09MXaXlAFpJyp908CWhO4i/Asklytics).

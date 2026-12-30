@@ -2,10 +2,10 @@ import { Navbar } from "../components/navbar";
 import { StatCard } from "../components/stat-card";
 import {
   ArrowRight,
+  CalendarRange,
   CheckCircle2,
   Clock,
   Database,
-  DollarSign,
   Eye,
   FileText,
   TrendingUp,
@@ -16,6 +16,8 @@ import { useHistory } from "../contexts/history-context";
 import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useMotionPageEffects } from "../hooks/use-motion-page-effects";
+import { formatCompact, humanize, valueKind } from "../utils/format";
+import { aggregate, buildModel, isAverageOnly, periodLabel, sortByPeriod } from "../utils/table-model";
 
 export function Dashboard() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -50,113 +52,31 @@ export function Dashboard() {
   const [showFileViewer, setShowFileViewer] = useState(false);
   const [selectedSheet, setSelectedSheet] = useState(0);
 
+  const [openedAt] = useState(() => Date.now());
   const stats = useMemo(() => {
-    const totalQueries = history.length;
-    const firstSheet =
-      isDataLoaded && data && data.sheets.length > 0 ? data.sheets[0] : null;
-    const totalRecords = firstSheet ? firstSheet.rows.length : 0;
-    const totalColumns = firstSheet ? firstSheet.columns.length : 0;
-    const successRate = totalQueries > 0 ? "100%" : "N/A";
-
-    const lastMonth = new Date();
-    lastMonth.setMonth(lastMonth.getMonth() - 1);
-    const lastMonthQueries = history.filter(
-      (item) => new Date(item.timestamp) < lastMonth,
-    ).length;
-
-    const queryGrowth =
-      lastMonthQueries > 0
-        ? Math.round(
-            ((totalQueries - lastMonthQueries) / lastMonthQueries) * 100,
-          )
-        : 0;
-
-    let totalSales = 0;
-    let currency = "₹";
-    let salesColumn = "";
-
-    if (firstSheet) {
-      const salesColumnNames = [
-        "sales",
-        "amount",
-        "revenue",
-        "total",
-        "price",
-        "value",
-      ];
-      salesColumn =
-        firstSheet.columns.find((col) =>
-          salesColumnNames.some((name) => col.toLowerCase().includes(name)),
-        ) || "";
-
-      const currencyColumn = firstSheet.columns.find((col) =>
-        col.toLowerCase().includes("currency"),
-      );
-
-      if (currencyColumn) {
-        const firstCurrency = firstSheet.rows[0]?.[currencyColumn];
-        if (typeof firstCurrency === "string") {
-          const currencyMap: Record<string, string> = {
-            USD: "$",
-            INR: "₹",
-            EUR: "€",
-            GBP: "£",
-            JPY: "¥",
-            AUD: "A$",
-            CAD: "C$",
-          };
-          currency = currencyMap[firstCurrency.toUpperCase()] || firstCurrency;
-        }
-      } else {
-        const hasUSD = firstSheet.columns.some(
-          (col) =>
-            col.toLowerCase().includes("usd") ||
-            col.toLowerCase().includes("dollar"),
-        );
-        const hasINR = firstSheet.columns.some(
-          (col) =>
-            col.toLowerCase().includes("inr") ||
-            col.toLowerCase().includes("rupee"),
-        );
-        const hasEUR = firstSheet.columns.some(
-          (col) =>
-            col.toLowerCase().includes("eur") ||
-            col.toLowerCase().includes("euro"),
-        );
-
-        if (hasUSD) currency = "$";
-        else if (hasINR) currency = "₹";
-        else if (hasEUR) currency = "€";
-      }
-
-      if (salesColumn) {
-        totalSales = firstSheet.rows.reduce((sum, row) => {
-          const value = row[salesColumn];
-          const numValue =
-            typeof value === "number"
-              ? value
-              : parseFloat(String(value).replace(/[^0-9.-]/g, ""));
-          return sum + (isNaN(numValue) ? 0 : numValue);
-        }, 0);
-      }
-    }
-
+    const sheet = data?.sheets[0];
+    const model = data?.sheets.map(buildModel).find((m) => m.measures.length > 0);
+    const main = model && (model.concepts.get("revenue") ?? model.measures[0]);
+    const total = model && main ? aggregate(model.rows, main) : null;
+    const weekAgo = openedAt - 7 * 86_400_000;
     return {
-      totalQueries,
-      totalRecords,
-      totalColumns,
-      successRate,
-      queryGrowth,
-      totalSales,
-      currency,
-      hasSalesData: salesColumn !== "",
+      totalRecords: sheet?.rows.length ?? 0,
+      totalColumns: sheet?.columns.length ?? 0,
+      thisWeek: history.filter((item) => new Date(item.timestamp).getTime() > weekAgo).length,
+      main:
+        model && main && total !== null
+          ? {
+              title: `${isAverageOnly(main) ? "Average" : "Total"} ${humanize(main)}`,
+              value: formatCompact(total, valueKind(main), model.currency),
+            }
+          : null,
+      period: model?.period ? [...new Set(sortByPeriod(model.rows, (r) => r[model.period!]).map(periodLabel(model)))] : [],
     };
-  }, [history, data, isDataLoaded]);
+  }, [history, data, openedAt]);
 
   const recentQueries = useMemo(() => {
     return history
-      .slice(-5)
-      .reverse()
+      .slice(0, 5)
       .map((item) => {
         const date = new Date(item.timestamp);
         const now = new Date();
@@ -179,9 +99,8 @@ export function Dashboard() {
         return {
           id: item.id,
           question: item.question,
-          sql: item.sql,
+          answer: item.answer.message,
           timeAgo,
-          status: "success",
         };
       });
   }, [history]);
@@ -206,60 +125,40 @@ export function Dashboard() {
 
         <div ref={statsGridRef} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <div ref={statWrap0Ref}>
-          <StatCard
-            title="Total Queries"
-            value={stats.totalQueries.toString()}
-            icon={Database}
-            trend={
-              stats.queryGrowth > 0
-                ? `+${stats.queryGrowth}% from last month`
-                : "No previous data"
-            }
-            trendUp={stats.queryGrowth >= 0}
-          />
+            <StatCard
+              title="Questions asked"
+              value={history.length}
+              icon={Database}
+              trend={history.length ? `${stats.thisWeek} in the last 7 days` : "Ask your first question in Chat"}
+            />
           </div>
           <div ref={statWrap1Ref}>
-          <StatCard
-            title="Data Records"
-            value={stats.totalRecords.toLocaleString()}
-            icon={FileText}
-            trend={
-              isDataLoaded
-                ? `${stats.totalColumns} columns`
-                : "No data uploaded"
-            }
-            trendUp={true}
-          />
+            <StatCard
+              title="Data rows"
+              value={stats.totalRecords.toLocaleString()}
+              icon={FileText}
+              trend={isDataLoaded ? `${stats.totalColumns} columns` : "No file uploaded"}
+            />
           </div>
           <div ref={statWrap2Ref}>
-          <StatCard
-            title="Recent Activity"
-            value={history.length > 0 ? "Active" : "Inactive"}
-            icon={TrendingUp}
-            trend={
-              history.length > 0
-                ? `${history.length} total queries`
-                : "Start querying"
-            }
-            trendUp={true}
-          />
+            <StatCard
+              title={stats.main?.title ?? "Total"}
+              value={stats.main?.value ?? "–"}
+              icon={TrendingUp}
+              trend={stats.main ? "From your file" : "Upload a file to see this"}
+            />
           </div>
           <div ref={statWrap3Ref}>
-          <StatCard
-            title={stats.hasSalesData ? "Total Sales" : "Success Rate"}
-            value={
-              stats.hasSalesData
-                ? `${stats.currency}${stats.totalSales.toLocaleString("en-IN")}`
-                : stats.successRate
-            }
-            icon={stats.hasSalesData ? DollarSign : CheckCircle2}
-            trend={
-              stats.hasSalesData
-                ? "From uploaded data"
-                : "All queries successful"
-            }
-            trendUp={true}
-          />
+            <StatCard
+              title="Period covered"
+              value={
+                stats.period.length > 1
+                  ? `${stats.period[0]} – ${stats.period[stats.period.length - 1]}`
+                  : (stats.period[0] ?? "–")
+              }
+              icon={CalendarRange}
+              trend={stats.period.length ? `${stats.period.length} periods` : "No date or year column"}
+            />
           </div>
         </div>
 
@@ -297,11 +196,7 @@ export function Dashboard() {
                       <CheckCircle2 className="w-5 h-5 text-secondary mt-0.5 flex-shrink-0" />
                       <div className="flex-1 min-w-0">
                         <p className="mb-2 line-clamp-1">{item.question}</p>
-                        <div className="mb-2 p-2 bg-muted/50 rounded border border-border">
-                          <code className="text-xs text-muted-foreground font-mono line-clamp-1">
-                            {item.sql}
-                          </code>
-                        </div>
+                        <p className="mb-2 line-clamp-2 text-sm text-muted-foreground">{item.answer}</p>
                         <div className="flex items-center gap-2 text-sm text-muted-foreground">
                           <Clock className="w-4 h-4" />
                           <span>{item.timeAgo}</span>
@@ -411,20 +306,6 @@ export function Dashboard() {
                     </div>
                     <p className="text-sm font-medium">{stats.totalColumns}</p>
                   </div>
-
-                  {stats.hasSalesData && (
-                    <div className="p-3 bg-muted/30 rounded-lg">
-                      <div className="flex justify-between items-center mb-1">
-                        <span className="text-sm text-muted-foreground">
-                          Total Sales
-                        </span>
-                      </div>
-                      <p className="text-sm font-medium">
-                        {stats.currency}{" "}
-                        {stats.totalSales.toLocaleString()}
-                      </p>
-                    </div>
-                  )}
                 </div>
               )}
             </div>
@@ -510,7 +391,7 @@ export function Dashboard() {
                         </tr>
                       </thead>
                       <tbody>
-                        {data.sheets[selectedSheet]?.rows.map((row, i) => (
+                        {data.sheets[selectedSheet]?.rows.slice(0, 500).map((row, i) => (
                           <tr
                             key={i}
                             className="border-b border-border hover:bg-muted/30 transition-colors"
@@ -521,7 +402,7 @@ export function Dashboard() {
                             {data.sheets[selectedSheet]?.columns.map(
                               (col, j) => (
                                 <td key={j} className="px-4 py-2.5 whitespace-nowrap">
-                                  {String(row[col])}
+                                  {String(row[col] ?? "")}
                                 </td>
                               ),
                             )}
@@ -535,7 +416,7 @@ export function Dashboard() {
                 <div className="px-6 py-4 border-t border-border bg-muted/20">
                   <div className="flex items-center justify-between">
                     <p className="text-sm text-muted-foreground">
-                      Showing all{" "}
+                      Showing the first {Math.min(500, data.sheets[selectedSheet]?.rows.length ?? 0)} of{" "}
                       {data.sheets[selectedSheet]?.rows.length.toLocaleString() ||
                         0}{" "}
                       rows from &quot;{data.sheets[selectedSheet]?.name}&quot;

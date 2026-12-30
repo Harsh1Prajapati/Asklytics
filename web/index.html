@@ -1,24 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Asklytics: ask questions about financial data</title>
+    <meta
+      name="description"
+      content="Upload a financial file and ask about it in plain English. Get the answer with a chart, a table and the SQL behind it."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231e7a5c'/%3E%3Cpath d='M9 22v-6m7 6V10m7 12v-9' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+  </head>
 
-  <!DOCTYPE html>
-  <html lang="en">
-    <head>
-      <meta charset="UTF-8" />
-      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-      <title>Asklytics</title>
-    </head>
-
-    <body>
-      <div id="root"></div>
-      <script>
-        ;(() => {
-          // GitHub Pages SPA fallback: 404.html stores the originally requested URL here.
-          const redirect = sessionStorage.getItem('gh-pages-redirect')
-          if (!redirect) return
-          sessionStorage.removeItem('gh-pages-redirect')
-          history.replaceState(null, '', redirect)
-        })()
-      </script>
-      <script type="module" src="/src/main.tsx"></script>
-    </body>
-  </html>
-  
+  <body>
+    <div id="root"></div>
+    <script>
+      ;(() => {
+        // GitHub Pages SPA fallback: 404.html stores the originally requested URL here.
+        const redirect = sessionStorage.getItem('gh-pages-redirect')
+        if (!redirect) return
+        sessionStorage.removeItem('gh-pages-redirect')
+        history.replaceState(null, '', redirect)
+      })()
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

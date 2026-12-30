@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Float, Integer, String
+from sqlalchemy import Boolean, Float, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -8,6 +8,8 @@ class FinancialFact(Base):
     __tablename__ = "financial_facts"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    # Owner of the upload. NULL only for the built-in demo company.
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True, nullable=True)
     company: Mapped[str] = mapped_column(String(160), index=True, nullable=False)
     statement_type: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     metric: Mapped[str] = mapped_column(String(120), index=True, nullable=False)

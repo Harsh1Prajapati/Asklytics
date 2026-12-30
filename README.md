@@ -1,252 +1,113 @@
 # Asklytics
 
-Asklytics is a full-stack financial analytics application that allows users to ingest financial data from PDFs and images, explore it through an interactive React dashboard, and query financial information using a chat-style interface that returns validated SQL results.
+Ask questions about financial data in plain English. Upload a spreadsheet, a PDF or a picture of a statement,
+and get the answer in one sentence, with a chart, a table and the SQL behind it.
 
-**Repository & Contributed :** [github.com/yuvraj20gole/Asklytics](https://github.com/yuvraj20gole/Asklytics)
+**Live app:** [asklytics-hp.netlify.app](https://asklytics-hp.netlify.app) (choose "Try it without an account")
 
----
+The API runs on a free server that sleeps when nobody uses it. The first login or PDF upload can take about a
+minute, and accounts and uploads may be cleared when the server restarts.
 
-## Features
+## What it does
 
-- **Authentication:** JWT-based user registration and login.
-- **Chat Analytics:** `/ask` uses rule-based Natural Language to SQL (NL-to-SQL) conversion with query validation and safe execution.
-- **PDF Ingestion:** Extracts and validates financial tables from PDF documents.
-- **Image Ingestion:** OCR-based financial data extraction using EasyOCR with layout-based fallback.
-- **Forecasting:** Uses a PyTorch Multi-Layer Perceptron (MLP) to forecast revenue based on ingested financial data.
+- **Answers questions** such as "What was the net profit in 2024?", "Compare revenue and expenses" or
+  "Which product had the highest sales?"
+- **Works out 18 financial ratios**, including margins, ROE, ROCE, current ratio and debt to equity. If a figure
+  is missing, it says which one.
+- **Reads files:** CSV, Excel and JSON in the browser; PDF, PNG and JPG on the server, with OCR for scans.
+- **Shows charts** for trends, categories and comparisons, and exports results as CSV.
+- **Estimates next year** with a straight-line trend.
+- **Keeps data apart:** each account sees only its own uploads, and spreadsheets never leave the browser.
 
----
-
-## Architecture
+## How it works
 
 ```mermaid
-flowchart TD
-    U[User Browser] -->|Visits| WEB[Web UI]
-
-    WEB -->|HTTP + JWT| API[FastAPI API]
-
-    API --> AUTH[Authentication]
-    API --> ASK[Ask Analytics]
-    API --> PDF[PDF Ingestion]
-    API --> IMG[Image Ingestion]
-    API --> ML[Forecasting]
-
-    AUTH --> JWT[JWT Token]
-    ASK --> SQL[Rule-Based NL-to-SQL]
-
-    PDF --> DB[(Database)]
-    IMG --> DB
-    SQL --> DB
-    ML --> DB
+flowchart LR
+    U[User] --> WEB[React app]
+    WEB -->|CSV, Excel, JSON| ENG[Answer engine in the browser]
+    WEB -->|PDF, image| READ[Statement reader and OCR]
+    READ --> DB[(Database)]
+    WEB -->|Question + JWT| ASK[Question to SQL]
+    ASK --> GUARD[SQL checks] --> DB
 ```
 
----
+Questions are turned into SQL by fixed rules, so the same question always gives the same query. Only read-only
+queries on the financial table are allowed. If an OpenAI key is set, it helps with wording the rules do not know.
 
-## Tech Stack
+## Built with
 
-| Category | Technologies |
+| Part | Tools |
 |---|---|
-| Backend | Python, FastAPI, SQLAlchemy, Pydantic, Uvicorn |
-| Frontend | React, TypeScript, Vite |
-| Database | SQLite (default), PostgreSQL |
-| Machine Learning | PyTorch |
-| OCR & Image Processing | EasyOCR, OpenCV |
-| Authentication | JWT |
-| Deployment | Render |
+| Website | React, TypeScript, Vite, Tailwind CSS, Recharts |
+| API | Python, FastAPI, SQLAlchemy, Pydantic |
+| Reading files | pdfplumber, RapidOCR, Papa Parse, SheetJS |
+| Machine learning | PyTorch (revenue forecast endpoint) |
+| Database | SQLite, or PostgreSQL through `DATABASE_URL` |
+| Hosting | Netlify and GitHub Pages (website), Render (API) |
 
----
+## Run it on your computer
 
-## Getting Started
-
-### Prerequisites
-
-Make sure you have the following installed:
-
-- **Python:** 3.11+ (3.12 recommended; use a native ARM64 interpreter on Apple Silicon).
-- **Node.js:** 18+.
-- **npm:** Included with Node.js.
-
-### 1. Clone the Repository
+You need Python 3.12 and Node.js 20 or newer.
 
 ```bash
-git clone https://github.com/yuvraj20gole/Asklytics.git
+git clone https://github.com/Harsh1Prajapati/Asklytics.git
 cd Asklytics
 ```
 
-### 2. Set Up the Backend
-
-Create and activate a virtual environment:
-
-**macOS / Linux:**
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-**Windows:**
+**API** (Windows: use `.venv\Scripts\activate`, and `set PYTHONPATH=backend` before `uvicorn`)
 
 ```bash
 python -m venv .venv
-.venv\Scripts\activate
-```
-
-Install backend dependencies:
-
-```bash
+source .venv/bin/activate
 pip install -r backend/requirements.txt
-```
-
-### 3. Configure Environment Variables
-
-Create the `.env` file in the repository root:
-
-```bash
 cp .env.example .env
+PYTHONPATH=backend uvicorn app.main:app --reload --port 8000
 ```
 
-On Windows, you can also copy `.env.example` manually and rename the copy to `.env`.
-
-Configure the required environment variables as described below.
-
-### 4. Start the Backend
-
-From the repository root, run:
-
-```bash
-PYTHONPATH=backend uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-### 5. Set Up the Frontend
-
-Open another terminal:
+**Website**, in a second terminal
 
 ```bash
 cd web
-npm install
+npm ci
+cp .env.example .env
+npm run dev
 ```
 
-Start the React development server:
+Open http://localhost:5173. The API documentation is at http://localhost:8000/docs.
+
+On macOS and Linux, `scripts/setup.sh` and `scripts/run_dev.sh` do all of this.
+
+## Settings
+
+| Variable | Use |
+|---|---|
+| `JWT_SECRET_KEY` | Signs login tokens. Use your own value outside development. |
+| `DATABASE_URL` | Database address. SQLite by default. |
+| `CORS_ALLOW_ORIGINS` | Websites that may call the API, separated by commas. |
+| `OPENAI_API_KEY` | Optional. |
+| `VITE_API_BASE` | API address, set when the website is built. |
+
+## Tests
 
 ```bash
-VITE_API_BASE="http://localhost:8000" npm run dev
+python -m pytest backend/tests
+cd web && npm run typecheck && npm run lint && npm run test
 ```
 
-### 6. Access the Application
+## Folders
 
-| Service | URL |
+| Folder | Contents |
 |---|---|
-| Frontend | http://localhost:5173 |
-| Backend API | http://localhost:8000 |
-| API Documentation | http://localhost:8000/docs |
+| `web/` | Website |
+| `backend/` | API and its tests |
+| `research/` | Earlier FinBERT and LayoutLM training experiments (not used by the app) |
+| `scripts/` | Setup and start scripts |
 
----
+## Limits
 
-## Environment Variables
+- PDF and image reading looks for yearly figures in a table. Unusual layouts can be missed, so check the figures.
+- The forecast is a simple estimate, not financial advice.
 
-Configure the following backend environment variables in the root `.env` file:
+## Team
 
-| Variable | Description | Required |
-|---|---|---|
-| `JWT_SECRET_KEY` | Secret key used for JWT authentication. | Yes |
-| `DATABASE_URL` | Database connection string. Defaults to SQLite. | No |
-| `CORS_ALLOW_ORIGINS` | Comma-separated list of permitted frontend origins. | Recommended |
-
-**Example:**
-
-```env
-JWT_SECRET_KEY=your-secure-secret-key
-DATABASE_URL=sqlite:///./local.db
-CORS_ALLOW_ORIGINS=https://your-site.com
-```
-
-For PostgreSQL, configure `DATABASE_URL` with your PostgreSQL connection string.
-
----
-
-## Deployment (Render)
-
-Asklytics can be deployed using Render with the repository's `render.yaml` Blueprint configuration.
-
-### Deployment Steps
-
-1. Open the [Render Dashboard](https://dashboard.render.com/).
-2. Select **New → Blueprint**.
-3. Connect your GitHub repository.
-4. Render will detect the `render.yaml` configuration and create the required services.
-5. Once the API service is deployed, copy its public URL (for example, `https://asklytics-api.onrender.com`).
-6. Open the static web service and navigate to **Environment**.
-7. Set `VITE_API_BASE` to your backend API URL without a trailing slash.
-8. Trigger a **Manual Deploy** for the frontend.
-9. Open the API service's environment settings.
-10. Set `CORS_ALLOW_ORIGINS` to the exact deployed frontend origin (for example, `https://asklytics-web.onrender.com`).
-
-**Important:**
-- `JWT_SECRET_KEY` is automatically generated through the Blueprint configuration unless manually overridden.
-- Ensure that frontend and backend URLs are configured correctly.
-- Never expose secret environment variables in frontend code.
-
----
-
-## API Overview
-
-All API endpoints use the `/api/v1` prefix.
-
-| Module | Method | Endpoint | Description |
-|---|---|---|---|
-| Authentication | POST | `/auth/register` | Register a new user. |
-| Authentication | POST | `/auth/login` | Authenticate a user and return a JWT. |
-| Ask Analytics | POST | `/ask` | Convert natural-language questions into validated SQL queries and return results with explanations. |
-| PDF Ingestion | POST | `/ingest/pdf` | Upload a PDF using multipart form fields: `company` and `file`. |
-| Image Ingestion | POST | `/ingest/image` | Upload a JPG, JPEG, or PNG image for OCR-based extraction. |
-| Forecasting | GET | `/ml/revenue-forecast` | Generate revenue forecasts using previously ingested financial data. |
-
-**Authentication:** The Ask Analytics endpoint requires a valid JWT token.
-
-**Note:** The image extraction pipeline is under active development.
-
----
-
-## Troubleshooting
-
-### Database Errors After Schema Changes
-
-During local development, if database schema changes cause compatibility issues:
-
-1. Stop the backend server.
-2. Delete `local.db`.
-3. Restart the backend server.
-
-**Warning:** Deleting `local.db` permanently removes the local database contents. Do this only in development.
-
-### CORS Errors
-
-- Verify that `CORS_ALLOW_ORIGINS` contains the exact frontend origin.
-- Check that the backend CORS configuration allows your frontend domain.
-- Local Vite development origins on `localhost` ports `517x` are supported in `backend/app/main.py`.
-
-### Environment Variable Issues
-
-- Verify that `.env` exists in the repository root.
-- Ensure `JWT_SECRET_KEY` is configured.
-- Restart the backend after modifying environment variables.
-- Never commit `.env` or expose credentials publicly.
-
----
-
-## Development Notes
-
-- **Debug Artifacts:** The `debug_output/` directory is ignored by Git and can be used locally to store OCR and PDF debugging artifacts.
-- **EasyOCR:** Downloads its model weights automatically during the first execution. This may require downloading several tens of megabytes.
-- **Database:** SQLite is used by default. PostgreSQL can be configured through `DATABASE_URL`.
-
----
-
-## License
-
-No license file is currently included in this repository.
-
-If you plan to distribute or open-source Asklytics, consider adding a license such as the [MIT License](https://opensource.org/license/mit/).
-
----
-
-**Built with Python, FastAPI, React, TypeScript, and PyTorch.**
+Built by [Harsh Prajapati](https://github.com/Harsh1Prajapati) and [Yooraj Gole](https://github.com/yuvraj20gole).

@@ -19,8 +19,8 @@ try:
     from app.core.config import get_settings
     from app.core.logging import configure_logging
     from app.db.base import Base
-    from app.db.migrations import migrate_financial_facts_schema, migrate_financial_tables_schema
-    from app.db.models import Customer, FinancialTable, Order, OrderItem, Product, User  # noqa: F401
+    from app.db.migrations import migrate_financial_facts_schema
+    from app.db.models import Customer, Order, OrderItem, Product, User  # noqa: F401
     from app.db.seed import seed_data
     from app.db.session import SessionLocal, engine
 except Exception as exc:  # pragma: no cover
@@ -41,11 +41,13 @@ settings = get_settings()
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     migrate_financial_facts_schema(engine)
-    migrate_financial_tables_schema(engine)
     with SessionLocal() as db:
         seed_data(db)
     yield
 
+
+if settings.jwt_secret_key == "change-me-in-production" and settings.environment != "dev":
+    raise RuntimeError("Set JWT_SECRET_KEY before running outside development.")
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
 
@@ -73,7 +75,7 @@ if _cors_origins:
 else:
     logger.warning(
         "[CORS] CORS_ALLOW_ORIGINS empty — only Vite localhost ports allowed; "
-        "set CORS_ALLOW_ORIGINS on the host (e.g. https://yuvraj20gole.github.io)"
+        "set CORS_ALLOW_ORIGINS on the host (e.g. https://asklytics-hp.netlify.app)"
     )
     app.add_middleware(
         CORSMiddleware,

@@ -10,6 +10,7 @@ import statistics
 from typing import Any
 
 from app.schemas.ask import Insight, KPICard
+from app.services.answer_service import label
 
 logger = logging.getLogger(__name__)
 
@@ -39,16 +40,16 @@ class InsightEngine:
         if not value_cols:
             return []
 
-        # Latest value KPI
+        # Latest value KPI ("highest"/"lowest" rows are ordered by value, not by time)
         if period_col and len(rows) > 0:
-            latest_row = rows[-1]
+            latest_row = rows[0] if intent in ("highest", "lowest") else rows[-1]
 
             for val_col in value_cols[:3]:  # Limit to 3 KPIs
                 latest_val = latest_row.get(val_col)
                 if isinstance(latest_val, (int, float)):
-                    label = self._format_label(val_col)
+                    name = self._format_label(val_col)
                     kpi = KPICard(
-                        label=label,
+                        label=name,
                         value=latest_val,
                         unit=self._detect_unit(val_col),
                         trend=self._calculate_trend(rows, period_col, val_col),
@@ -56,12 +57,17 @@ class InsightEngine:
                     )
 
                     # Calculate change if we have previous period
-                    if len(rows) >= 2:
+                    if len(rows) >= 2 and intent not in ("highest", "lowest"):
                         prev_val = rows[-2].get(val_col)
                         if isinstance(prev_val, (int, float)) and prev_val != 0:
-                            change_pct = ((latest_val - prev_val) / abs(prev_val)) * 100
-                            kpi.change = round(change_pct, 2)
-                            kpi.change_period = f"vs {self._format_period_label(rows[-2].get(period_col))}"
+                            before = self._format_period_label(rows[-2].get(period_col))
+                            if val_col.endswith("_pct"):
+                                # 16% to 18% is a change of 2 points, not of 12.5%.
+                                kpi.change = round(latest_val - prev_val, 2)
+                                kpi.change_period = f"points vs {before}"
+                            else:
+                                kpi.change = round(100 * (latest_val - prev_val) / abs(prev_val), 2)
+                                kpi.change_period = f"vs {before}"
 
                     kpis.append(kpi)
 
@@ -72,12 +78,12 @@ class InsightEngine:
                 if values:
                     total = sum(float(v) for v in values)
                     avg = statistics.mean(float(v) for v in values)
-                    label = self._format_label(val_col)
+                    name = self._format_label(val_col)
 
-                    if intent in ["total", "sum", "aggregate"]:
+                    if intent in ["total", "average"]:
                         kpis.append(
                             KPICard(
-                                label=f"Total {label}",
+                                label=name,
                                 value=total,
                                 unit=self._detect_unit(val_col),
                                 sentiment="neutral",
@@ -86,7 +92,7 @@ class InsightEngine:
                     else:
                         kpis.append(
                             KPICard(
-                                label=f"Average {label}",
+                                label=f"Average {name}",
                                 value=round(avg, 2),
                                 unit=self._detect_unit(val_col),
                                 sentiment="neutral",
@@ -113,6 +119,10 @@ class InsightEngine:
 
         insights: list[Insight] = []
 
+        # One row is already stated in full by the answer itself.
+        if len(rows) == 1:
+            return []
+
         # Summary insight
         summary = self._generate_summary_insight(rows, intent)
         if summary:
@@ -120,7 +130,7 @@ class InsightEngine:
 
         # Trend insights for time-series data
         period_col = self._find_column(rows[0], ["period", "year", "month", "date", "quarter"])
-        if period_col and len(rows) >= 2:
+        if period_col and len(rows) >= 2 and intent not in ("highest", "lowest"):
             trend_insight = self._generate_trend_insight(rows, period_col)
             if trend_insight:
                 insights.append(trend_insight)
@@ -174,15 +184,15 @@ class InsightEngine:
         max_val = max(float(v) for v in values)
         min_val = min(float(v) for v in values)
 
-        label = self._format_label(primary_col)
+        name = self._format_label(primary_col)
 
         content_parts = []
-        content_parts.append(f"Analyzed {len(rows)} record(s).")
+        content_parts.append(f"Covers {len(rows)} periods.")
 
         if intent in ["total", "sum", "aggregate"]:
-            content_parts.append(f"Total {label}: {self._format_number(total)}.")
+            content_parts.append(f"Total {name}: {self._format_number(total)}.")
         else:
-            content_parts.append(f"Average {label}: {self._format_number(avg)}.")
+            content_parts.append(f"Average {name}: {self._format_number(avg)}.")
 
         if len(values) > 1:
             range_info = f"Range: {self._format_number(min_val)} to {self._format_number(max_val)}."
@@ -232,12 +242,12 @@ class InsightEngine:
         if first_val != 0:
             growth_pct = ((last_val - first_val) / abs(first_val)) * 100
 
-            label = self._format_label(primary_col)
+            name = self._format_label(primary_col)
             first_period = self._format_period_label(rows[0].get(period_col))
             last_period = self._format_period_label(rows[-1].get(period_col))
 
             content = (
-                f"{label} shows a {direction} trend from {first_period} to {last_period}, "
+                f"{name} shows a {direction} trend from {first_period} to {last_period}, "
                 f"with a {abs(growth_pct):.1f}% {'increase' if growth_pct > 0 else 'decrease'}. "
                 f"From {self._format_number(first_val)} to {self._format_number(last_val)}."
             )
@@ -281,7 +291,7 @@ class InsightEngine:
                 anomalies.append((i, val, z_score))
 
         if anomalies:
-            label = self._format_label(primary_col)
+            name = self._format_label(primary_col)
             anomaly_count = len(anomalies)
 
             if anomaly_count == 1:
@@ -292,12 +302,12 @@ class InsightEngine:
                     period_label = f" in {self._format_period_label(rows[idx].get(period_col))}"
 
                 content = (
-                    f"Detected 1 anomaly{period_label}: {label} of {self._format_number(val)}, "
+                    f"Detected 1 anomaly{period_label}: {name} of {self._format_number(val)}, "
                     f"which is {abs(z):.1f} standard deviations from the mean."
                 )
             else:
                 content = (
-                    f"Detected {anomaly_count} anomalies in {label}. "
+                    f"Detected {anomaly_count} anomalies in {name}. "
                     f"These values deviate significantly from the average pattern."
                 )
 
@@ -483,13 +493,7 @@ class InsightEngine:
         return None
 
     def _format_label(self, column_name: str) -> str:
-        """Format column name to human-readable label."""
-        # Replace underscores and capitalize
-        label = column_name.replace("_", " ").title()
-        # Handle common abbreviations
-        label = label.replace("Pct", "%")
-        label = label.replace("Yoy", "YoY")
-        return label
+        return label(column_name)
 
     def _format_number(self, value: float) -> str:
         """Format number for display."""

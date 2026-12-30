@@ -1,36 +1,19 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
-class ImageStructuredRow(BaseModel):
+class ExtractedRow(BaseModel):
     year: int
     metric: str
-    value: int
-    raw: str = ""
-    currency: str | None = None
+    value: float
+    raw: str
+    page: int
 
 
-class ImageConfidenceSummary(BaseModel):
-    avg_confidence: float = 0.0
-    high_confidence_rows: int = 0
-
-
-class IngestPDFResponse(BaseModel):
-    inserted_rows: int
-    tables_extracted: int = 0
-    detected_currency: str
+class IngestResponse(BaseModel):
     company: str
     source_file: str
-    rows: list[ImageStructuredRow] = Field(default_factory=list)
-
-
-class IngestImageResponse(BaseModel):
-    file_type: str
-    company: str
-    source_file: str
-    extracted_items: int = Field(description="Same as len(rows)")
-    rows: list[ImageStructuredRow] = Field(default_factory=list)
-    source: Literal["layoutlm", "ocr_fallback"] = "ocr_fallback"
-    confidence_summary: ImageConfidenceSummary | None = None
-    currency: str | None = None
+    currency: str | None
+    method: Literal["text", "ocr"]
+    rows: list[ExtractedRow]

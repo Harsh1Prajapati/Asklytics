@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 
 import { login as apiLogin } from "@/lib/api";
 import { setToken } from "@/lib/auth";
 import { GlassPageBackdrop } from "../components/glass-page-backdrop";
+import { useData } from "../contexts/data-context";
 import { useMotionPageEffects } from "../hooks/use-motion-page-effects";
 
 export function Login() {
@@ -20,6 +21,8 @@ export function Login() {
   });
 
   const navigate = useNavigate();
+  const { state } = useLocation() as { state: { registered?: boolean } | null };
+  const { isDataLoaded } = useData();
   const [formData, setFormData] = useState({
     email: "",
     password: ""
@@ -39,8 +42,7 @@ export function Login() {
     try {
       const res = await apiLogin(formData.email.trim(), formData.password);
       setToken(res.access_token);
-      localStorage.setItem("asklytics_company", formData.email.trim());
-      navigate("/welcome");
+      navigate(isDataLoaded ? "/chat" : "/welcome");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {
@@ -75,7 +77,7 @@ export function Login() {
           Asklytics
         </Link>
         <div className="flex items-center gap-2">
-          <span className="text-sm text-gray-600 dark:text-slate-400">No account?</span>
+          <span className="hidden sm:inline text-sm text-gray-600 dark:text-slate-400">No account?</span>
           <Link
             to="/register"
             className="rounded-lg bg-[#1e7a5c] px-4 py-2 text-sm text-white transition-colors hover:bg-[#196a4f]"
@@ -109,6 +111,12 @@ export function Login() {
             Log in to your Asklytics dashboard
           </p>
 
+          {state?.registered && !error && (
+            <p role="status" className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+              Account created. Log in to continue.
+            </p>
+          )}
+
           {error && (
             <div
               className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
@@ -123,7 +131,7 @@ export function Login() {
             <div className="mb-3 text-xs font-semibold tracking-wide text-gray-700 dark:text-slate-400">
               DEMO ACCOUNT
             </div>
-            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mb-3 flex flex-col gap-2 ">
               <div>
                 <span className="text-sm text-gray-600 dark:text-slate-400">Email:</span>
                 <span className="ml-2 text-sm font-medium text-slate-900 dark:text-slate-100">
@@ -144,6 +152,9 @@ export function Login() {
             >
               Fill demo credentials
             </button>
+            <p className="mt-3 text-xs text-gray-600 dark:text-slate-400">
+              Everyone shares this account. Create your own before uploading private files.
+            </p>
           </div>
 
           {/* Form */}
@@ -170,12 +181,6 @@ export function Login() {
                 <label className="block text-sm font-medium text-gray-700 dark:text-slate-300">
                   Password
                 </label>
-                <Link
-                  to="#"
-                  className="text-sm text-[#1e7a5c] hover:underline dark:text-emerald-400"
-                >
-                  Forgot password?
-                </Link>
               </div>
               <input
                 type="password"

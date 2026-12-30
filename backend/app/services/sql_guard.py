@@ -77,10 +77,10 @@ class SQLGuard:
             flags=re.IGNORECASE,
         )
         lower2 = s.lower()
-        if "is_valid = 1" in lower2:
+        if "is_valid = true" in lower2:
             return s
 
-        clause = f"{self._LEVEL_FILTER} AND is_valid = 1"
+        clause = f"{self._LEVEL_FILTER} AND is_valid = TRUE"
         if " where " in lower2:
             return re.sub(r"\bwhere\b", f"WHERE {clause} AND ", s, count=1, flags=re.IGNORECASE)
 

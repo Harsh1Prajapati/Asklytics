@@ -1,11 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.core.security import get_current_user
-from app.db.models import FinancialFact
+from app.db.models import FinancialFact, User
 from app.db.session import get_db
 from app.ml.revenue_mlp import train_and_forecast
 from app.schemas.ml_forecast import RevenueForecastResponse
+from app.services.data_scope import resolve_scope
 
 router = APIRouter()
 
@@ -13,25 +14,26 @@ router = APIRouter()
 @router.get("/ml/revenue-forecast", response_model=RevenueForecastResponse)
 def revenue_forecast(
     db: Session = Depends(get_db),
-    _current_user: str = Depends(get_current_user),
-    company: str | None = None,
-    window: int = 4,
-    epochs: int = 400,
+    user: User = Depends(get_current_user),
+    source_file: str | None = Query(None, max_length=255),
+    window: int = Query(4, ge=2, le=12),
+    epochs: int = Query(400, ge=50, le=1000),
 ) -> RevenueForecastResponse:
     """
     Train a small PyTorch MLP on consolidated revenue series and forecast the next value.
     Requires enough historical points (default window=4 → at least 5 periods).
     """
+    scope = resolve_scope(db, user.id, source_file)
     q = (
         db.query(FinancialFact)
         .filter(
             FinancialFact.metric == "revenue",
-            FinancialFact.level == "consolidated",
+            FinancialFact.level.in_(("consolidated", "standalone", "line")),
             FinancialFact.is_valid.is_(True),
         )
     )
-    if company:
-        q = q.filter(FinancialFact.company == company)
+    owner = FinancialFact.user_id.is_(None) if scope.is_demo else FinancialFact.user_id == scope.user_id
+    q = q.filter(owner, FinancialFact.source_file == scope.source_file)
 
     rows = q.all()
     if not rows:

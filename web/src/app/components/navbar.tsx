@@ -1,5 +1,6 @@
 import { forwardRef } from "react";
 import { Link, useLocation } from "react-router";
+import { getToken } from "@/lib/auth";
 import {
   LayoutDashboard,
   MessageSquare,
@@ -63,10 +64,39 @@ export const Navbar = forwardRef<HTMLElement, { className?: string }>(
           </div>
           
           <div className="flex items-center">
-            <button className="w-9 h-9 rounded-full bg-muted flex items-center justify-center hover:bg-muted/80 transition-colors">
-              <User className="w-5 h-5" />
-            </button>
+            {getToken() ? (
+              <Link
+                to="/settings"
+                aria-label="Your account"
+                className="w-9 h-9 rounded-full bg-muted flex items-center justify-center hover:bg-muted/80 transition-colors"
+              >
+                <User className="w-5 h-5" />
+              </Link>
+            ) : (
+              <Link to="/login" className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90">
+                Log in
+              </Link>
+            )}
           </div>
+        </div>
+
+        <div className="flex justify-between gap-1 pb-2 md:hidden">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                aria-current={isActive(item.path) ? "page" : undefined}
+                className={`flex flex-1 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-xs ${
+                  isActive(item.path) ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {item.label}
+              </Link>
+            );
+          })}
         </div>
       </div>
     </nav>

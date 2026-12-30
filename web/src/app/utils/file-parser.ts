@@ -1,5 +1,4 @@
 import Papa from "papaparse";
-import * as XLSX from "xlsx";
 import type { DataRow, SheetData } from "../types/data";
 
 export interface ParseResult {
@@ -8,385 +7,134 @@ export interface ParseResult {
   error?: string;
 }
 
-// Financial keywords to validate if the data is financial
+type Cell = unknown;
+
 const FINANCIAL_KEYWORDS = [
   "revenue", "sales", "profit", "loss", "expense", "cost", "income", "price",
   "amount", "total", "balance", "payment", "invoice", "transaction", "account",
-  "debit", "credit", "asset", "liability", "equity", "tax", "interest", "margin",
-  "budget", "forecast", "variance", "ytd", "quarter", "fiscal"
+  "debit", "credit", "asset", "liabilit", "equity", "tax", "interest", "margin",
+  "budget", "forecast", "variance", "ytd", "quarter", "fiscal", "turnover", "spend", "spent",
+  "salary", "wage", "fee", "value", "earning", "ebitda", "cogs", "debt", "inventory", "qty", "quantity",
 ];
 
-function isFinancialData(columns: string[]): boolean {
-  const lowerColumns = columns.map(col => col.toLowerCase());
-  
-  // Check if any column name contains financial keywords
-  const hasFinancialKeyword = lowerColumns.some(col =>
-    FINANCIAL_KEYWORDS.some(keyword => col.includes(keyword))
-  );
-  
-  // Also check if there are numeric columns (financial data usually has numbers)
-  return hasFinancialKeyword;
+const NOT_FINANCIAL =
+  "No financial data was found. The first row should have column names such as Year, Revenue or Expenses.";
+
+const isFinancialData = (columns: string[]) =>
+  columns.some((column) => FINANCIAL_KEYWORDS.some((keyword) => column.toLowerCase().includes(keyword)));
+
+const textOf = (cell: Cell) => (cell === null || cell === undefined ? "" : String(cell).trim());
+
+/** Reads "₹1,20,000", "$5.5", "(300)" (negative), "12%" and dates. Everything else stays text. */
+function cleanCell(value: unknown): string | number {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "number") return value;
+  if (value instanceof Date) {
+    // Excel dates can land a few seconds before midnight.
+    const day = new Date(value.getTime() + 60_000);
+    const two = (n: number) => String(n).padStart(2, "0");
+    return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
+  }
+  const text = String(value).trim();
+  const negative = /^\(.*\)$/.test(text);
+  const bare = text
+    .replace(/^\((.*)\)$/, "$1")
+    .replace(/[$,€£¥₹\s]/g, "")
+    .replace(/^(rs\.?|inr|usd|eur|gbp)/i, "")
+    .replace(/%$/, "");
+  if (!bare || Number.isNaN(Number(bare))) return text;
+  return negative ? -Number(bare) : Number(bare);
 }
 
-function processRows(rawRows: any[]): DataRow[] {
-  return rawRows.map((row) => {
-    const processed: DataRow = {};
-    for (const [key, value] of Object.entries(row)) {
-      if (value === null || value === undefined || value === "") {
-        processed[key] = "";
-        continue;
-      }
-      
-      const strValue = String(value).trim();
-      
-      // Remove currency symbols, commas, and common INR prefixes before parsing numbers
-      const cleanValue = strValue
-        .replace(/[$,€£¥₹]/g, "")
-        .replace(/^rs\.?\s*/i, "")
-        .replace(/\s+/g, "");
-      
-      // Try to convert to number if it looks like a number
-      if (cleanValue && !isNaN(Number(cleanValue))) {
-        processed[key] = Number(cleanValue);
-      } else {
-        processed[key] = strValue;
-      }
-    }
-    return processed;
-  });
+function processRows(rows: Array<Record<string, unknown>>): DataRow[] {
+  return rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, cleanCell(value)])));
+}
+
+/** The currency symbol used in the cells or headers, if there is one. */
+function findCurrency(columns: string[], rows: Array<Record<string, unknown>>): string | null {
+  const text = [...columns, ...rows.slice(0, 50).flatMap((row) => Object.values(row).filter((v) => typeof v === "string"))].join(" ");
+  if (/₹|(^|[\s(])(rs\.?|inr)(?=[\s\d)]|$)/i.test(text)) return "INR";
+  if (text.includes("$")) return "USD";
+  if (text.includes("€")) return "EUR";
+  if (text.includes("£")) return "GBP";
+  return null;
+}
+
+function toSheet(name: string, columns: string[], rows: Array<Record<string, unknown>>): SheetData | null {
+  if (!rows.length || !isFinancialData(columns)) return null;
+  return { name, columns, rows: processRows(rows), currency: findCurrency(columns, rows) };
+}
+
+/** Finds the header row (files often start with a title) and reads the table below it. */
+function tableToSheet(name: string, table: Cell[][]): SheetData | null {
+  const section = findFirstValidSection(table.filter((row) => row.some((cell) => textOf(cell) !== "")));
+  if (!section) return null;
+  const columns = uniquifyHeaders(section.headerRow.map(textOf));
+  const rows = section.dataRows.map((row) => Object.fromEntries(columns.map((c, i) => [c, row[i] ?? ""])));
+  return toSheet(name, columns, rows);
+}
+
+async function readSheets(file: File): Promise<Array<SheetData | null>> {
+  const name = file.name.toLowerCase();
+  if (name.endsWith(".csv")) {
+    const { data } = Papa.parse<string[]>(await file.text(), { skipEmptyLines: true });
+    return [tableToSheet("Sheet1", data)];
+  }
+  if (/\.xlsx?$/.test(name)) {
+    // Loaded only when needed: it is by far the largest library in the app.
+    const XLSX = await import("xlsx");
+    const workbook = XLSX.read(await file.arrayBuffer(), { cellDates: true });
+    return workbook.SheetNames.map((sheet) =>
+      tableToSheet(sheet, XLSX.utils.sheet_to_json<Cell[]>(workbook.Sheets[sheet], { header: 1, defval: "" })),
+    );
+  }
+  if (name.endsWith(".json")) {
+    const rows: unknown = JSON.parse(await file.text());
+    if (!Array.isArray(rows)) throw new Error("The JSON file must contain a list of rows.");
+    const records = rows.filter((row): row is Record<string, unknown> => typeof row === "object" && row !== null);
+    return [toSheet("Sheet1", [...new Set(records.flatMap(Object.keys))], records)];
+  }
+  throw new Error("This file type is not supported. Use CSV, Excel, JSON, PDF, PNG or JPG.");
 }
 
 export async function parseFile(file: File): Promise<ParseResult> {
-  const fileName = file.name.toLowerCase();
-
   try {
-    // CSV Files
-    if (fileName.endsWith(".csv")) {
-      return await parseCSV(file);
-    }
-    
-    // Excel Files
-    if (fileName.endsWith(".xlsx") || fileName.endsWith(".xls")) {
-      return await parseExcel(file);
-    }
-    
-    // JSON Files
-    if (fileName.endsWith(".json")) {
-      return await parseJSON(file);
-    }
-    
-    // PDF Files (simulated - in production would need backend processing)
-    if (fileName.endsWith(".pdf")) {
-      return {
-        success: false,
-        error: "PDF parsing requires backend processing. Please export your PDF to CSV or Excel format and upload that instead.",
-        sheets: [],
-      };
-    }
-
-    return {
-      success: false,
-      error: "Unsupported file format. Please upload CSV, Excel (.xlsx/.xls), or JSON files.",
-      sheets: [],
-    };
+    const sheets = (await readSheets(file)).filter((sheet) => sheet !== null);
+    return sheets.length ? { success: true, sheets } : { success: false, error: NOT_FINANCIAL, sheets: [] };
   } catch (error) {
-    return {
-      success: false,
-      error: `Failed to parse file: ${error instanceof Error ? error.message : "Unknown error"}`,
-      sheets: [],
-    };
+    const reason = error instanceof SyntaxError ? "The JSON file is not valid." : (error as Error).message;
+    return { success: false, error: reason || "The file could not be read.", sheets: [] };
   }
 }
 
-async function parseCSV(file: File): Promise<ParseResult> {
-  return new Promise((resolve) => {
-    // First parse without header to detect structure
-    Papa.parse(file, {
-      complete: (results) => {
-        try {
-          const allRows = results.data as string[][];
-
-          // Remove completely empty rows
-          const nonEmptyRows = allRows.filter((row) =>
-            row.some((cell) => cell && cell.trim() !== "")
-          );
-
-          if (nonEmptyRows.length === 0) {
-            resolve({
-              success: false,
-              error: "The CSV file appears to be empty.",
-              sheets: [],
-            });
-            return;
-          }
-
-          // NEW: Find the first valid data section
-          const firstSectionData = findFirstValidSection(nonEmptyRows);
-          
-          if (!firstSectionData) {
-            resolve({
-              success: false,
-              error: "Could not find a valid data section in the CSV file.",
-              sheets: [],
-            });
-            return;
-          }
-
-          const { headerRow, dataRows } = firstSectionData;
-
-          const trimmedHeaders = headerRow.map((col) => (col ?? "").trim());
-          const columns = uniquifyHeaders(trimmedHeaders);
-          const headerLen = headerRow.length;
-
-          const rows = dataRows.map((row) => {
-            const padded = padRowToLength(row, headerLen);
-            const obj: Record<string, string> = {};
-            columns.forEach((colName, idx) => {
-              const cell = padded[idx];
-              obj[colName] = cell !== undefined && cell !== null ? String(cell) : "";
-            });
-            return obj;
-          });
-
-          // Validate if it's financial data
-          if (!isFinancialData(columns)) {
-            resolve({
-              success: false,
-              error: "This file doesn't appear to contain financial data. Please upload a financial document with columns like revenue, sales, expenses, etc.",
-              sheets: [],
-            });
-            return;
-          }
-
-          const processedRows = processRows(rows);
-
-          resolve({
-            success: true,
-            sheets: [{
-              name: "Sheet1",
-              columns,
-              rows: processedRows,
-            }],
-          });
-        } catch {
-          resolve({
-            success: false,
-            error: "Failed to process the CSV file. Please check the format.",
-            sheets: [],
-          });
-        }
-      },
-      header: false, // Parse as raw array to detect structure
-      skipEmptyLines: true,
-      error: (err) => {
-        resolve({
-          success: false,
-          error: `Failed to parse CSV file: ${err.message}`,
-          sheets: [],
-        });
-      },
-    });
-  });
-}
-
-async function parseExcel(file: File): Promise<ParseResult> {
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-
-    reader.onload = (e) => {
-      try {
-        const data = e.target?.result;
-        const workbook = XLSX.read(data, { type: "binary" });
-
-        const sheets: SheetData[] = [];
-
-        // Parse ALL sheets
-        for (const sheetName of workbook.SheetNames) {
-          const worksheet = workbook.Sheets[sheetName];
-          const jsonData = XLSX.utils.sheet_to_json(worksheet);
-
-          if (jsonData.length === 0) {
-            continue; // Skip empty sheets
-          }
-
-          const columns = Object.keys(jsonData[0] as any);
-
-          // Only include financial data sheets
-          if (isFinancialData(columns)) {
-            const processedRows = processRows(jsonData);
-            sheets.push({
-              name: sheetName,
-              columns,
-              rows: processedRows,
-            });
-          }
-        }
-
-        if (sheets.length === 0) {
-          resolve({
-            success: false,
-            error: "No sheets with financial data found. Please upload a financial document with columns like revenue, sales, expenses, etc.",
-            sheets: [],
-          });
-          return;
-        }
-
-        resolve({
-          success: true,
-          sheets,
-        });
-      } catch (err) {
-        resolve({
-          success: false,
-          error: `Failed to parse Excel file: ${err instanceof Error ? err.message : "Unknown error"}`,
-          sheets: [],
-        });
-      }
-    };
-
-    reader.onerror = () => {
-      resolve({
-        success: false,
-        error: "Failed to read the Excel file.",
-        sheets: [],
-      });
-    };
-
-    reader.readAsBinaryString(file);
-  });
-}
-
-async function parseJSON(file: File): Promise<ParseResult> {
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-
-    reader.onload = (e) => {
-      try {
-        const text = e.target?.result as string;
-        const jsonData = JSON.parse(text);
-
-        // Handle array of objects
-        if (!Array.isArray(jsonData)) {
-          resolve({
-            success: false,
-            error: "JSON file must contain an array of objects.",
-            sheets: [],
-          });
-          return;
-        }
-
-        if (jsonData.length === 0) {
-          resolve({
-            success: false,
-            error: "The JSON file appears to be empty.",
-            sheets: [],
-          });
-          return;
-        }
-
-        const columns = Object.keys(jsonData[0]);
-
-        // Validate if it's financial data
-        if (!isFinancialData(columns)) {
-          resolve({
-            success: false,
-            error: "This file doesn't appear to contain financial data. Please upload a financial document with columns like revenue, sales, expenses, etc.",
-            sheets: [],
-          });
-          return;
-        }
-
-        const processedRows = processRows(jsonData);
-
-        resolve({
-          success: true,
-          sheets: [{
-            name: "Sheet1",
-            columns,
-            rows: processedRows,
-          }],
-        });
-      } catch (err) {
-        resolve({
-          success: false,
-          error: `Failed to parse JSON file: ${err instanceof Error ? err.message : "Unknown error"}`,
-          sheets: [],
-        });
-      }
-    };
-
-    reader.onerror = () => {
-      resolve({
-        success: false,
-        error: "Failed to read the JSON file.",
-        sheets: [],
-      });
-    };
-
-    reader.readAsText(file);
-  });
-}
-
-/** Avoid duplicate keys overwriting cells; align with row indices. */
+/** Avoid duplicate keys overwriting cells. */
 function uniquifyHeaders(headers: string[]): string[] {
   const counts = new Map<string, number>();
   return headers.map((raw, i) => {
-    const base = (raw ?? "").trim() || `Column_${i + 1}`;
+    const base = raw || `Column_${i + 1}`;
     const n = (counts.get(base) ?? 0) + 1;
     counts.set(base, n);
     return n === 1 ? base : `${base}_${n}`;
   });
 }
 
-function padRowToLength(row: string[], len: number): string[] {
-  const out = row.slice();
-  while (out.length < len) out.push("");
-  return out;
-}
+const isNumber = (cell: Cell) => typeof cleanCell(cell) === "number";
 
-// NEW: Find the first valid data section in a multi-section CSV
-function findFirstValidSection(rows: string[][]): { headerRow: string[], dataRows: string[][] } | null {
-  // Look for a row that could be a header (has at least 3 columns with text)
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i];
-    
-    // Check if this looks like a header row
-    const nonEmptyCells = row.filter(cell => cell && cell.trim() !== "");
-    if (nonEmptyCells.length < 3) continue; // Need at least 3 columns
-    
-    // Check if the next rows have data (numbers or FY patterns)
-    const dataRows: string[][] = [];
-    for (let j = i + 1; j < rows.length; j++) {
-      const dataRow = rows[j];
-      
-      // Check if this row has data that matches the header structure
-      if (dataRow.length < row.length * 0.5) break; // Stop if row doesn't have enough columns
-      
-      // Check if first column has year-like data (FY 2019, 2019, etc.) or if row has numbers
-      const firstCell = dataRow[0]?.trim().toLowerCase() || "";
-      const hasYearPattern = /^fy\s*\d{4}$|^\d{4}$/.test(firstCell);
-      const hasNumbers = dataRow.some(cell => {
-        const cleaned = String(cell).replace(/[,₹$]/g, "").trim();
-        return cleaned && !isNaN(Number(cleaned));
-      });
-      
-      // If it's another header-like row or empty, stop
-      const looksLikeHeader = dataRow.every(cell => isNaN(Number(String(cell).replace(/[,₹$]/g, ""))));
-      if (looksLikeHeader && !hasYearPattern && dataRows.length > 0) break;
-      
-      if (hasYearPattern || hasNumbers) {
-        dataRows.push(dataRow);
-      }
+function findFirstValidSection(rows: Cell[][]): { headerRow: Cell[]; dataRows: Cell[][] } | null {
+  for (const [i, header] of rows.entries()) {
+    const filled = header.filter((cell) => textOf(cell) !== "");
+    // A header has a label and a value column, and is mostly words (or years such as 2023).
+    if (filled.length < 2) continue;
+
+    const dataRows: Cell[][] = [];
+    for (const row of rows.slice(i + 1)) {
+      if (row.length < header.length * 0.5) break;
+      const hasNumbers = row.some(isNumber);
+      // A second row of words starts another table.
+      if (!hasNumbers && row.filter((cell) => textOf(cell) !== "").length > 1 && dataRows.length) break;
+      if (hasNumbers) dataRows.push(row);
     }
-    
-    // If we found data rows, this is a valid section
-    if (dataRows.length > 0) {
-      return {
-        headerRow: row,
-        dataRows: dataRows
-      };
-    }
+    if (dataRows.length) return { headerRow: header, dataRows };
   }
-  
   return null;
 }

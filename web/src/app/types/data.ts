@@ -8,25 +8,29 @@ export interface SheetData {
   name: string;
   columns: string[];
   rows: DataRow[];
+  /** ISO code read from symbols such as ₹ or $ in the file. */
+  currency?: string | null;
 }
 
 export interface UploadedData {
   fileName: string;
   sheets: SheetData[];
   uploadDate: Date;
+  /** True for PDFs and images, whose figures are stored on the server. */
+  onServer?: boolean;
 }
 
-/** Result of local `executeQuery` / CSV formula engine (chat + insights). */
-export interface QueryResult {
-  sql: string;
-  table: DataRow[];
-  chartData: Array<{ name: string; [key: string]: unknown }>;
+/** One answer in the chat, from the server or worked out in the browser. */
+export interface Answer {
   message: string;
-  chartType?: "line" | "bar" | "multi-line" | "multi-bar";
-  /** Chart Y-axis: % for margin/ratio queries. */
-  chartValueFormat?: "percent" | "currency";
-  insight?: string;
-  metrics?: string[];
+  sql?: string | null;
+  table?: Array<Record<string, unknown>>;
+  visualizations?: Visualization[];
+  kpis?: KPICard[];
+  insights?: Insight[];
+  currency?: string | null;
+  limitations?: string[];
+  suggestions?: string[];
 }
 
 /** Enhanced backend response types */
@@ -93,8 +97,4 @@ export interface EnhancedAskResponse {
   confidence: number;
   limitations?: string[] | null;
   follow_up_suggestions?: string[] | null;
-  // Backward compatibility
-  explanation?: string | null;
-  rows: Array<Record<string, unknown>>;
-  visualization_data: Array<Record<string, unknown>>;
 }

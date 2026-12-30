@@ -2,12 +2,16 @@ from sqlalchemy.orm import Session
 
 from app.core.security import get_password_hash
 from app.db.models import Customer, FinancialFact, Order, OrderItem, Product, User
+from app.services.data_scope import DEMO_SOURCE
+
+
+DEMO_EMAIL = "admin@example.com"
 
 
 def seed_data(db: Session) -> None:
     if not db.query(User).first():
         demo = User(
-            email="admin@example.com",
+            email=DEMO_EMAIL,
             username="admin",
             hashed_password=get_password_hash("admin123"),
             full_name="Demo Admin",
@@ -44,7 +48,7 @@ def seed_data(db: Session) -> None:
         )
 
     # A fresh local install should demonstrate charts immediately, without requiring an upload.
-    if not db.query(FinancialFact).first():
+    if not db.query(FinancialFact).filter(FinancialFact.source_file == DEMO_SOURCE).first():
         values = {
             "2023": (1_240_000, 830_000, 210_000),
             "2024": (1_510_000, 970_000, 295_000),
@@ -64,7 +68,7 @@ def seed_data(db: Session) -> None:
                         unit="USD",
                         level="consolidated",
                         currency="USD",
-                        source_file="asklytics_demo_seed",
+                        source_file=DEMO_SOURCE,
                         source_page=1,
                         is_valid=True,
                         extraction_method="seed",

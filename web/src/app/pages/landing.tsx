@@ -76,7 +76,7 @@ export function Landing() {
         className="relative overflow-hidden border-b border-white/20 bg-white/35 shadow-[0_8px_32px_rgba(0,0,0,0.08)] backdrop-blur-lg supports-[backdrop-filter]:bg-white/30 dark:border-white/10 dark:bg-white/10 dark:supports-[backdrop-filter]:bg-white/10 before:pointer-events-none before:absolute before:inset-0 before:bg-gradient-to-b before:from-white/50 before:to-transparent before:opacity-45 dark:before:from-white/10"
       >
         <div className="relative z-10 max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-          <Link to="/" className="text-3xl sm:text-4xl md:text-[2.5rem] font-bold text-[#1e7a5c] leading-none" style={{ fontFamily: 'Space Grotesk, sans-serif' }}>
+          <Link to="/" className="text-2xl sm:text-4xl md:text-[2.5rem] font-bold text-[#1e7a5c] leading-none" style={{ fontFamily: 'Space Grotesk, sans-serif' }}>
             Asklytics
           </Link>
           
@@ -95,13 +95,13 @@ export function Landing() {
           <div className="flex items-center gap-4">
             <Link
               to="/login"
-              className="text-gray-700 hover:text-gray-900 transition-colors dark:text-slate-300 dark:hover:text-white"
+              className="whitespace-nowrap text-gray-700 hover:text-gray-900 transition-colors dark:text-slate-300 dark:hover:text-white"
             >
               Log in
             </Link>
             <Link 
               to="/register" 
-              className="px-5 py-2 bg-[#1e7a5c] text-white rounded-lg hover:bg-[#196a4f] transition-colors shadow-sm"
+              className="whitespace-nowrap px-4 py-2 bg-[#1e7a5c] text-white rounded-lg sm:px-5 hover:bg-[#196a4f] transition-colors shadow-sm"
             >
               Get started →
             </Link>
@@ -115,13 +115,13 @@ export function Landing() {
           ref={heroBadgeRef}
           className="mb-8 inline-flex items-center gap-2 rounded-full border border-emerald-200/80 bg-[#d4f4e7] px-4 py-2 text-sm text-[#1e7a5c] dark:border-emerald-800/60 dark:bg-emerald-950/55 dark:text-emerald-300"
         >
-          <span className="text-lg">🤖</span>
-          <span className="font-medium">AI-Powered Financial Intelligence</span>
+          <span className="text-lg">📊</span>
+          <span className="font-medium">Ask questions about financial data</span>
         </div>
         
         <h1
           ref={heroHeadingRef}
-          className="mb-6 text-6xl font-bold leading-tight text-slate-900 dark:text-slate-50 md:text-7xl"
+          className="mb-6 text-[2.6rem] font-bold leading-tight text-slate-900 dark:text-slate-50 sm:text-6xl md:text-7xl"
           style={{ fontFamily: 'var(--font-display)' }}
         >
           Ask your data.
@@ -136,10 +136,10 @@ export function Landing() {
           className="mx-auto mb-10 max-w-2xl text-xl leading-relaxed text-gray-600 dark:text-slate-400"
         >
           Upload any financial statement — CSV, Excel, or PDF — and ask questions in plain English. 
-          Asklytics turns your data into instant SQL queries, tables, and visualisations.
+          Asklytics answers with a sentence, a chart, a table and the SQL.
         </p>
         
-        <div ref={heroCtasRef} className="flex items-center justify-center gap-4 mb-20">
+        <div ref={heroCtasRef} className="flex flex-wrap items-center justify-center gap-4 mb-20">
           <Link 
             to="/register" 
             className="px-8 py-3 bg-[#1e7a5c] text-white rounded-lg hover:bg-[#196a4f] transition-colors shadow-lg text-lg font-medium"
@@ -147,10 +147,10 @@ export function Landing() {
             Start for free →
           </Link>
           <Link
-            to="/login"
+            to="/chat"
             className="px-8 py-3 text-lg text-gray-700 transition-colors hover:text-gray-900 dark:text-slate-300 dark:hover:text-white"
           >
-            Sign in
+            Try it without an account
           </Link>
         </div>
 
@@ -170,7 +170,7 @@ export function Landing() {
               Upload any format
             </h3>
             <p className="text-sm text-gray-600 dark:text-slate-400">
-              CSV, Excel, or PDF financial statements — upload multiple files at once.
+              CSV, Excel, JSON, PDF, or a picture of a financial statement.
             </p>
           </div>
 
@@ -188,7 +188,7 @@ export function Landing() {
               Ask in plain English
             </h3>
             <p className="text-sm text-gray-600 dark:text-slate-400">
-              "Q1 profit?" "What was Q1 profit?" Just get a concise answer instantly.
+              Ask "What was the profit in 2024?" and get the answer in one sentence.
             </p>
           </div>
 
@@ -206,7 +206,7 @@ export function Landing() {
               Auto-visualisation
             </h3>
             <p className="text-sm text-gray-600 dark:text-slate-400">
-              Every query auto-selects the best chart — bar, line, area, or pie.
+              Each answer picks a fitting chart: a line for trends, bars for comparisons.
             </p>
           </div>
 
@@ -221,10 +221,10 @@ export function Landing() {
               className="mb-2 text-lg font-bold text-slate-900 dark:text-slate-100"
               style={{ fontFamily: 'var(--font-display)' }}
             >
-              Secure by design
+              Private by default
             </h3>
             <p className="text-sm text-gray-600 dark:text-slate-400">
-              Your data stays in your session. Nothing stored without consent.
+              CSV, Excel and JSON files never leave your browser. PDF figures are visible only to your account.
             </p>
           </div>
         </div>
@@ -262,7 +262,7 @@ export function Landing() {
                 Upload your file
               </h3>
               <p className="text-gray-600 dark:text-slate-400">
-                CSV, Excel, or PDF financial statement. Multiple files supported.
+                CSV, Excel, JSON, PDF or image.
               </p>
             </div>
 
@@ -294,7 +294,7 @@ export function Landing() {
                 Get instant insight
               </h3>
               <p className="text-gray-600 dark:text-slate-400">
-                AI returns SQL, a data table, plain-English explanation, and a chart.
+                See the answer, a chart, a table and the SQL behind it.
               </p>
             </div>
           </div>
@@ -312,7 +312,7 @@ export function Landing() {
           <div ref={mockBlockRef} className="max-w-5xl mx-auto">
             <div
               ref={mockChromeRef}
-              className="relative overflow-hidden rounded-3xl border border-white/20 bg-white/30 p-8 shadow-[0_8px_32px_rgba(0,0,0,0.12)] backdrop-blur-xl dark:border-white/10 dark:bg-white/10 before:pointer-events-none before:absolute before:inset-0 before:rounded-3xl before:bg-gradient-to-br before:from-white/40 before:to-transparent before:opacity-50 dark:before:from-white/10"
+              className="relative overflow-hidden rounded-3xl border border-white/20 bg-white/30 p-3 sm:p-8 shadow-[0_8px_32px_rgba(0,0,0,0.12)] backdrop-blur-xl dark:border-white/10 dark:bg-white/10 before:pointer-events-none before:absolute before:inset-0 before:rounded-3xl before:bg-gradient-to-br before:from-white/40 before:to-transparent before:opacity-50 dark:before:from-white/10"
             >
               {/* Browser Chrome */}
               <div className="flex items-center gap-2 mb-6">
@@ -320,15 +320,15 @@ export function Landing() {
                 <div className="w-3 h-3 rounded-full bg-[#febc2e]"></div>
                 <div className="w-3 h-3 rounded-full bg-[#28c840]"></div>
                 <div className="ml-4 flex-1 rounded-lg border border-white/20 bg-white/40 px-4 py-2 text-center text-sm text-gray-400 shadow-[0_4px_16px_rgba(0,0,0,0.06)] backdrop-blur-md dark:border-white/10 dark:bg-white/10 dark:text-slate-500">
-                  asklytics.io/dashboard
+                  Example with made-up numbers
                 </div>
               </div>
 
               {/* Dashboard Content */}
-              <div className="relative overflow-hidden rounded-2xl border border-white/20 bg-white/40 p-8 shadow-[0_8px_32px_rgba(0,0,0,0.08)] backdrop-blur-lg dark:border-white/10 dark:bg-white/10 before:pointer-events-none before:absolute before:inset-0 before:rounded-2xl before:bg-gradient-to-br before:from-white/35 before:to-transparent before:opacity-45 dark:before:from-white/10">
+              <div className="relative overflow-hidden rounded-2xl border border-white/20 bg-white/40 p-3 sm:p-8 shadow-[0_8px_32px_rgba(0,0,0,0.08)] backdrop-blur-lg dark:border-white/10 dark:bg-white/10 before:pointer-events-none before:absolute before:inset-0 before:rounded-2xl before:bg-gradient-to-br before:from-white/35 before:to-transparent before:opacity-45 dark:before:from-white/10">
                 {/* Metric Cards */}
-                <div className="grid grid-cols-4 gap-4 mb-8">
-                  <div className="relative overflow-hidden rounded-xl border border-white/20 bg-white/35 p-5 shadow-[0_4px_24px_rgba(0,0,0,0.06)] backdrop-blur-md dark:border-white/10 dark:bg-white/10">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                  <div className="relative overflow-hidden rounded-xl border border-white/20 bg-white/35 p-3 sm:p-5 shadow-[0_4px_24px_rgba(0,0,0,0.06)] backdrop-blur-md dark:border-white/10 dark:bg-white/10">
                     <div className="mb-2 text-xs font-medium tracking-wider text-gray-500 dark:text-slate-400">
                       TOTAL REVENUE
                     </div>
@@ -342,7 +342,7 @@ export function Landing() {
                       ↑ +22.4%
                     </div>
                   </div>
-                  <div className="relative overflow-hidden rounded-xl border border-white/20 bg-white/35 p-5 shadow-[0_4px_24px_rgba(0,0,0,0.06)] backdrop-blur-md dark:border-white/10 dark:bg-white/10">
+                  <div className="relative overflow-hidden rounded-xl border border-white/20 bg-white/35 p-3 sm:p-5 shadow-[0_4px_24px_rgba(0,0,0,0.06)] backdrop-blur-md dark:border-white/10 dark:bg-white/10">
                     <div className="mb-2 text-xs font-medium tracking-wider text-gray-500 dark:text-slate-400">
                       NET PROFIT
                     </div>
@@ -356,7 +356,7 @@ export function Landing() {
                       ↑ +31.2%
                     </div>
                   </div>
-                  <div className="relative overflow-hidden rounded-xl border border-white/20 bg-white/35 p-5 shadow-[0_4px_24px_rgba(0,0,0,0.06)] backdrop-blur-md dark:border-white/10 dark:bg-white/10">
+                  <div className="relative overflow-hidden rounded-xl border border-white/20 bg-white/35 p-3 sm:p-5 shadow-[0_4px_24px_rgba(0,0,0,0.06)] backdrop-blur-md dark:border-white/10 dark:bg-white/10">
                     <div className="mb-2 text-xs font-medium tracking-wider text-gray-500 dark:text-slate-400">
                       EXPENSES
                     </div>
@@ -370,7 +370,7 @@ export function Landing() {
                       ↑ +11.8%
                     </div>
                   </div>
-                  <div className="relative overflow-hidden rounded-xl border border-white/20 bg-white/35 p-5 shadow-[0_4px_24px_rgba(0,0,0,0.06)] backdrop-blur-md dark:border-white/10 dark:bg-white/10">
+                  <div className="relative overflow-hidden rounded-xl border border-white/20 bg-white/35 p-3 sm:p-5 shadow-[0_4px_24px_rgba(0,0,0,0.06)] backdrop-blur-md dark:border-white/10 dark:bg-white/10">
                     <div className="mb-2 text-xs font-medium tracking-wider text-gray-500 dark:text-slate-400">
                       MARGIN
                     </div>
@@ -387,9 +387,9 @@ export function Landing() {
                 </div>
 
                 {/* Charts */}
-                <div className="grid grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
                   {/* Line Chart */}
-                  <div className="relative overflow-hidden rounded-xl border border-white/20 bg-white/35 p-6 shadow-[0_4px_24px_rgba(0,0,0,0.06)] backdrop-blur-md dark:border-white/10 dark:bg-white/10">
+                  <div className="relative overflow-hidden rounded-xl border border-white/20 bg-white/35 p-4 sm:p-6 shadow-[0_4px_24px_rgba(0,0,0,0.06)] backdrop-blur-md dark:border-white/10 dark:bg-white/10">
                     <div className="mb-6 text-xs font-medium tracking-wider text-gray-500 dark:text-slate-400">
                       REVENUE VS EXPENSES
                     </div>
@@ -438,7 +438,7 @@ export function Landing() {
                   </div>
 
                   {/* Donut Chart */}
-                  <div className="relative overflow-hidden rounded-xl border border-white/20 bg-white/35 p-6 shadow-[0_4px_24px_rgba(0,0,0,0.06)] backdrop-blur-md dark:border-white/10 dark:bg-white/10">
+                  <div className="relative overflow-hidden rounded-xl border border-white/20 bg-white/35 p-4 sm:p-6 shadow-[0_4px_24px_rgba(0,0,0,0.06)] backdrop-blur-md dark:border-white/10 dark:bg-white/10">
                     <div className="mb-2 text-xs font-medium tracking-wider text-gray-500 dark:text-slate-400">
                       REVENUE MIX
                     </div>
@@ -479,7 +479,7 @@ export function Landing() {
             className="mb-12 text-center text-4xl font-bold text-slate-900 dark:text-slate-50 md:text-5xl"
             style={{ fontFamily: 'Space Grotesk, sans-serif' }}
           >
-            Trusted by financial teams
+            What you get
           </h2>
 
           <div ref={statsGridRef} className="grid md:grid-cols-3 gap-8 mb-20">
@@ -487,22 +487,22 @@ export function Landing() {
               ref={statCard0Ref}
               className="relative overflow-hidden rounded-2xl border border-white/20 bg-white/35 p-8 text-center shadow-[0_8px_32px_rgba(0,0,0,0.1)] backdrop-blur-lg dark:border-white/10 dark:bg-white/10 before:pointer-events-none before:absolute before:inset-0 before:rounded-2xl before:bg-gradient-to-br before:from-white/50 before:to-transparent before:opacity-55 dark:before:from-white/12"
             >
-              <div className="text-5xl font-bold text-[#22c55e] mb-2">2.4M+</div>
-              <div className="text-gray-600 dark:text-slate-400">Queries answered</div>
+              <div className="text-5xl font-bold text-[#22c55e] mb-2">18</div>
+              <div className="text-gray-600 dark:text-slate-400">Financial ratios it can work out</div>
             </div>
             <div
               ref={statCard1Ref}
               className="relative overflow-hidden rounded-2xl border border-white/20 bg-white/35 p-8 text-center shadow-[0_8px_32px_rgba(0,0,0,0.1)] backdrop-blur-lg dark:border-white/10 dark:bg-white/10 before:pointer-events-none before:absolute before:inset-0 before:rounded-2xl before:bg-gradient-to-br before:from-white/50 before:to-transparent before:opacity-55 dark:before:from-white/12"
             >
-              <div className="text-5xl font-bold text-[#22c55e] mb-2">98%</div>
-              <div className="text-gray-600 dark:text-slate-400">Accuracy rate</div>
+              <div className="text-5xl font-bold text-[#22c55e] mb-2">6</div>
+              <div className="text-gray-600 dark:text-slate-400">File types: CSV, Excel, JSON, PDF, PNG, JPG</div>
             </div>
             <div
               ref={statCard2Ref}
               className="relative overflow-hidden rounded-2xl border border-white/20 bg-white/35 p-8 text-center shadow-[0_8px_32px_rgba(0,0,0,0.1)] backdrop-blur-lg dark:border-white/10 dark:bg-white/10 before:pointer-events-none before:absolute before:inset-0 before:rounded-2xl before:bg-gradient-to-br before:from-white/50 before:to-transparent before:opacity-55 dark:before:from-white/12"
             >
-              <div className="text-5xl font-bold text-[#22c55e] mb-2">&lt;2s</div>
-              <div className="text-gray-600 dark:text-slate-400">Average response time</div>
+              <div className="text-5xl font-bold text-[#22c55e] mb-2">1</div>
+              <div className="text-gray-600 dark:text-slate-400">Sentence for the answer, with a chart, a table and the SQL</div>
             </div>
           </div>
 
@@ -512,7 +512,7 @@ export function Landing() {
               Ready to understand your finances?
             </h2>
             <p className="text-xl text-white/90 mb-8">
-              Join thousands of analysts who use Asklytics every day.
+              Upload a file, or try the sample data first.
             </p>
             <Link 
               to="/register" 
@@ -534,26 +534,14 @@ export function Landing() {
             Asklytics
           </div>
           <div className="text-sm text-gray-600 dark:text-slate-400">
-            © 2025 Asklytics. All rights reserved.
+            © 2026 Asklytics
           </div>
           <div className="flex items-center gap-6">
             <a
-              href="#privacy"
+              href="https://github.com/Harsh1Prajapati/Asklytics"
               className="text-sm text-gray-600 transition-colors hover:text-gray-900 dark:text-slate-400 dark:hover:text-slate-200"
             >
-              Privacy
-            </a>
-            <a
-              href="#terms"
-              className="text-sm text-gray-600 transition-colors hover:text-gray-900 dark:text-slate-400 dark:hover:text-slate-200"
-            >
-              Terms
-            </a>
-            <a
-              href="#contact"
-              className="text-sm text-gray-600 transition-colors hover:text-gray-900 dark:text-slate-400 dark:hover:text-slate-200"
-            >
-              Contact
+              Source code on GitHub
             </a>
           </div>
         </div>

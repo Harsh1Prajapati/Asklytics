@@ -135,7 +135,3 @@ cd web && npm run typecheck && npm run lint && npm run test && npm run eval
 - Files are kept in memory, so very large files (hundreds of thousands of rows) can be slow.
 - The API runs on a free server that sleeps when nobody uses it. The first login or PDF upload can take about a minute,
   and accounts and uploads may be cleared when the server restarts.
-
-## Team
-
-Built by [Harsh Prajapati](https://github.com/Harsh1Prajapati) and [Yooraj Gole](https://github.com/yuvraj20gole).

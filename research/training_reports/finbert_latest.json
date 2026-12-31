@@ -1,7 +1,7 @@
 {
   "trained_at": "2026-04-16T16:30:20.764099+00:00",
   "base_model": "ProsusAI/finbert",
-  "model_output_dir": "/Users/yuvrajgole/Documents/Sem 6 Project/backend/app/ml/model",
+  "model_output_dir": "backend/app/ml/model",
   "dataset": {
     "rows_after_profit_oversample": 6725,
     "label_counts": {

@@ -1,8 +1,8 @@
 {
   "trained_at": "2026-04-17T15:22:32.346869+00:00",
   "base_model": "microsoft/layoutlmv3-base",
-  "model_output_dir": "/Users/yuvrajgole/Documents/Sem 6 Project/backend/app/ml/layout_model_trained",
-  "dataset_path": "/Users/yuvrajgole/Documents/Sem 6 Project/backend/app/ml/data/layoutlm_dataset.json",
+  "model_output_dir": "backend/app/ml/layout_model_trained",
+  "dataset_path": "backend/app/ml/data/layoutlm_dataset.json",
   "dataset": {
     "samples": 184,
     "label_token_counts": {
